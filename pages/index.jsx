@@ -2,8 +2,18 @@ import fs from 'fs';
 import path from 'path';
 import Head from 'next/head';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { SiteFooter, SiteHeader } from '../components/SiteLayout';
 
 const PAGE_SIZE = 10;
+const DAILY_THEMES = [
+  { name: 'Final whistle', category: 'Sports', kicker: 'Made for the big moment', copy: 'Bring the noise.', className: 'daily-sports' },
+  { name: 'After dark', category: 'Music', kicker: 'Turn the volume up', copy: 'Find your frequency.', className: 'daily-music' },
+  { name: 'Now screening', category: 'Cinema', kicker: 'A story in every letter', copy: 'This is your opening scene.', className: 'daily-cinema' },
+  { name: 'Far from here', category: 'Places', kicker: 'A new point of view', copy: 'Take the long way home.', className: 'daily-travel' },
+  { name: 'Together', category: 'Weddings', kicker: 'For the moments that stay', copy: 'A beautiful beginning.', className: 'daily-wedding' },
+  { name: 'In good company', category: 'People', kicker: 'Ideas look better together', copy: 'Meet your new voice.', className: 'daily-people' },
+  { name: 'Last light', category: 'Nightlife', kicker: 'Stay out a little longer', copy: 'Make tonight memorable.', className: 'daily-nightlife' },
+];
 const CLASSIFICATIONS = [
   { label: 'Serif', icon: 'Aa', className: 'serif' },
   { label: 'Sans serif', icon: 'Aa', className: 'sans' },
@@ -189,6 +199,18 @@ function FontSample({ font, onSelect, selected }) {
           event.currentTarget.hidden = true;
         }}
       />
+      <a
+        className="glyph-map-link"
+        href={`/glyphs?font=${encodeURIComponent(font.file)}`}
+        aria-label={`Open glyph map for ${font.name}`}
+        title="View glyph map"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" />
+          <rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" />
+        </svg>
+      </a>
       <button
         className="preview-reset"
         type="button"
@@ -236,7 +258,7 @@ function Icon({ type }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 7 8-4 8 4-8 4-8-4Zm0 5 8 4 8-4M4 17l8 4 8-4" /></svg>;
 }
 
-export default function Home({ fonts }) {
+export function FontSite({ fonts, view = 'home' }) {
   const [query, setQuery] = useState('');
   const [classification, setClassification] = useState('');
   const [weight, setWeight] = useState('');
@@ -252,6 +274,8 @@ export default function Home({ fonts }) {
   const [lightMode, setLightMode] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [styleMenuOpen, setStyleMenuOpen] = useState(false);
+  const [dailyIndex, setDailyIndex] = useState(0);
+  const [dailyFamily, setDailyFamily] = useState('serif');
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -264,6 +288,9 @@ export default function Home({ fonts }) {
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const activeVariant = selected.variants[selectedVariant] || selected.variants[0];
+  const fontOfDay = fonts[dailyIndex % Math.min(fonts.length, 365)];
+  const dailyVariant = fontOfDay.variants[0];
+  const dailyTheme = DAILY_THEMES[dailyIndex % DAILY_THEMES.length];
 
   useEffect(() => {
     let active = true;
@@ -278,16 +305,37 @@ export default function Home({ fonts }) {
   }, [activeVariant]);
 
   useEffect(() => {
+    const today = new Date();
+    const day = Math.floor(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 86400000);
+    setDailyIndex(day % Math.min(fonts.length, 365));
+  }, [fonts.length]);
+
+  useEffect(() => {
+    let active = true;
+    ensureFont(dailyVariant).then((family) => {
+      if (active) setDailyFamily(`"${family}"`);
+    });
+    return () => {
+      active = false;
+    };
+  }, [dailyVariant]);
+
+  useEffect(() => {
     setPage(1);
   }, [query, classification, weight]);
 
   useEffect(() => {
+    if (view === 'playground') {
+      const requested = new URLSearchParams(window.location.search).get('font');
+      const matching = fonts.find((font) => font.name === requested);
+      if (matching) setSelected(matching);
+    }
     if (window.location.hash) {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
     }
     window.history.scrollRestoration = 'manual';
     window.scrollTo(0, 0);
-  }, []);
+  }, [fonts, view]);
 
   const scrollToSection = (selector) => (event) => {
     event.preventDefault();
@@ -295,6 +343,10 @@ export default function Home({ fonts }) {
   };
 
   const chooseFont = (font) => {
+    if (view === 'collection') {
+      window.location.href = `/playground?font=${encodeURIComponent(font.name)}`;
+      return;
+    }
     setSelected(font);
     setSelectedVariant(0);
     setStyleMenuOpen(false);
@@ -314,26 +366,18 @@ export default function Home({ fonts }) {
       <Head>
         <title>Font Showroom — A living font collection</title>
         <meta name="description" content="Explore and test a curated collection of display and text fonts." />
+        <link rel="icon" type="image/png" href="/avatar.png" />
       </Head>
 
       <main>
-        <nav className="site-nav">
-          <a className="brand brand-header" href="/" aria-label="Font Showroom home" onClick={scrollToSection('.site-nav')}>
-            <img src="/font-showroom-logo.svg" alt="Font Showroom" />
-          </a>
-          <div className="nav-right">
-            <a href="#collection" onClick={scrollToSection('#collection')}>Collection</a>
-            <a href="#playground" onClick={scrollToSection('#playground')}>Playground</a>
-            <span className="font-count">{fonts.length.toLocaleString()} fonts</span>
-          </div>
-        </nav>
+        <SiteHeader count={view === 'home' ? fonts.length.toLocaleString() : undefined} onSection={scrollToSection} />
 
-        <header className="hero">
+        {view === 'home' && <header className="hero">
           <div className="hero-copy">
             <span className="eyebrow"><i /> A living font collection</span>
             <h1>Type with<br /><em>character.</em></h1>
             <p>A handpicked place for expressive typography. Explore the collection and see your words come to life.</p>
-            <a className="primary-button" href="#collection" onClick={scrollToSection('#collection')}>Explore the collection <Icon type="arrow" /></a>
+            <a className="primary-button" href="/collection">Explore the collection <Icon type="arrow" /></a>
           </div>
           <div className="hero-art" aria-hidden="true">
             <span className="art-letter art-a">A</span>
@@ -342,9 +386,38 @@ export default function Home({ fonts }) {
             <span className="art-caption">FORM / FEELING / FUNCTION</span>
           </div>
           <div className="hero-meta"><span>Independent type archive</span><span>Est. 2026</span><span>Scroll to discover ↓</span></div>
-        </header>
+        </header>}
 
-        <section className="collection section-shell" id="collection">
+        {view === 'home' && <section className="home-intro section-shell">
+          <div>
+            <span className="eyebrow dark"><i /> Built to be explored</span>
+            <h2>A showroom for type<br />with something to <em>say.</em></h2>
+          </div>
+          <div className="home-intro-copy">
+            <p>Font Showroom is your space to discover a voice, inspect every character, and test real words before a typeface becomes part of the work.</p>
+            <div className="home-intro-actions">
+              <a href="/collection">Browse all {fonts.length.toLocaleString()} families <span>↗</span></a>
+              <a href="/playground">Open the playground <span>↗</span></a>
+            </div>
+          </div>
+        </section>}
+
+        {view === 'home' && <section className={`daily-font ${dailyTheme.className}`} aria-labelledby="daily-font-title">
+          <img src={imageFor(fontOfDay.imageIndex)} alt="" className="daily-font-image" />
+          <div className="daily-font-shade" />
+          <div className="daily-font-topline">
+            <span>Font of the day</span>
+            <span>{dailyTheme.category} / 365</span>
+          </div>
+          <div className="daily-font-copy">
+            <span>{dailyTheme.kicker}</span>
+            <h2 id="daily-font-title" style={{ fontFamily: dailyFamily }}>{dailyTheme.copy}</h2>
+            <p>{fontOfDay.name} · {dailyVariant.style}</p>
+          </div>
+          <a href={`/playground?font=${encodeURIComponent(fontOfDay.name)}`} className="daily-font-cta">Test {fontOfDay.name} <span>↗</span></a>
+        </section>}
+
+        {view === 'collection' && <section className="collection section-shell" id="collection">
           <div className="section-heading">
             <div>
               <span className="eyebrow dark"><i /> The collection</span>
@@ -442,9 +515,9 @@ export default function Home({ fonts }) {
               <button type="button" disabled={page === pageCount} onClick={() => changePage(page + 1)}>Next →</button>
             </div>
           )}
-        </section>
+        </section>}
 
-        <section className="playground section-shell" id="playground">
+        {view === 'playground' && <section className="playground section-shell" id="playground">
           <div className="section-heading playground-heading">
             <div>
               <span className="eyebrow dark"><i /> Type playground</span>
@@ -560,18 +633,16 @@ export default function Home({ fonts }) {
             <div><span>Format</span><strong>{activeVariant.extension.toUpperCase()}</strong></div>
             <a href={fontUrl(activeVariant.file)} download className="download-link">Download font <span>↓</span></a>
           </div>
-        </section>
+        </section>}
 
-        <footer>
-          <a className="brand brand-footer" href="/" aria-label="Font Showroom home" onClick={scrollToSection('.site-nav')}>
-            <img src="/font-showroom-logo.svg" alt="Font Showroom" />
-          </a>
-          <p>A small corner of the internet<br />for type that has something to say.<br /><span>Photography via Unsplash</span></p>
-          <a href="#collection" onClick={scrollToSection('#collection')}>Back to the collection ↑</a>
-        </footer>
+        <SiteFooter onSection={scrollToSection} />
       </main>
     </>
   );
+}
+
+export default function Home(props) {
+  return <FontSite {...props} view="home" />;
 }
 
 export async function getStaticProps() {
@@ -586,7 +657,23 @@ export async function getStaticProps() {
     const family = families.get(key);
     if (!family.variants.some((variant) => variant.style === font.style)) family.variants.push(font);
   });
-  const styleRank = (style) => style === 'Regular' ? 0 : style === 'Roman' ? 1 : style === 'Medium' ? 2 : 10;
+  const styleRank = (style) => {
+    const value = style.toLowerCase();
+    if (/hairline/.test(value)) return 100;
+    if (/ultra thin|extra thin/.test(value)) return 200;
+    if (/\bthin\b/.test(value)) return 300;
+    if (/extra light|ultra light/.test(value)) return 350;
+    if (/\blight\b/.test(value)) return 400;
+    if (/book/.test(value)) return 450;
+    if (/regular|roman|normal/.test(value)) return 500;
+    if (/\bmedium\b/.test(value)) return 550;
+    if (/semi bold|demi/.test(value)) return 600;
+    if (/\bbold\b/.test(value)) return 700;
+    if (/extra bold|ultra bold/.test(value)) return 800;
+    if (/\bblack\b/.test(value)) return 900;
+    if (/heavy/.test(value)) return 950;
+    return 520 + (/\bitalic\b|oblique/.test(value) ? 1 : 0);
+  };
   const fonts = [...families.values()].map((family, familyIndex) => {
     family.variants.sort((a, b) => styleRank(a.style) - styleRank(b.style) || a.style.localeCompare(b.style));
     const representative = family.variants[0];

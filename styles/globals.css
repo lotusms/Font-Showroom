@@ -36,6 +36,8 @@ svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; }
   padding: 0 6vw;
 }
 .brand { font-size: 22px; font-weight: 600; letter-spacing: -1px; display: flex; align-items: center; gap: 10px; }
+.brand-header img { display: block; width: min(235px, 30vw); height: auto; }
+.brand-footer img { display: block; width: min(210px, 30vw); height: auto; background: var(--ink); border-radius: 3px; padding: 4px 7px; }
 .brand-mark { width: 27px; height: 27px; border-radius: 50%; background: var(--acid); color: var(--ink); display: inline-grid; place-items: center; font-family: 'Instrument Serif', serif; font-style: italic; font-size: 20px; }
 .nav-right { display: flex; align-items: center; gap: 36px; font-size: 13px; }
 .nav-right a { color: #c9c7c1; transition: color .2s; }
@@ -221,6 +223,8 @@ footer > a:last-child { font: 9px 'DM Mono', monospace; text-transform: uppercas
 
 @media (max-width: 600px) {
   .site-nav { height: 65px; padding: 0 20px; }
+  .brand-header img { width: min(170px, 46vw); }
+  .brand-footer img { width: min(190px, 52vw); }
   .nav-right a { display: none; }
   .font-count { font-size: 8px; }
   .hero { min-height: 690px; padding: 70px 20px 55px; }

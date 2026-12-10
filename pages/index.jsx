@@ -318,7 +318,9 @@ export default function Home({ fonts }) {
 
       <main>
         <nav className="site-nav">
-          <a className="brand" href="/" aria-label="Font Showroom home" onClick={scrollToSection('.site-nav')}><span className="brand-mark">f</span>font showroom.</a>
+          <a className="brand brand-header" href="/" aria-label="Font Showroom home" onClick={scrollToSection('.site-nav')}>
+            <img src="/font-showroom-logo.svg" alt="Font Showroom" />
+          </a>
           <div className="nav-right">
             <a href="#collection" onClick={scrollToSection('#collection')}>Collection</a>
             <a href="#playground" onClick={scrollToSection('#playground')}>Playground</a>
@@ -561,7 +563,9 @@ export default function Home({ fonts }) {
         </section>
 
         <footer>
-          <a className="brand" href="/" onClick={scrollToSection('.site-nav')}><span className="brand-mark">f</span>font showroom.</a>
+          <a className="brand brand-footer" href="/" aria-label="Font Showroom home" onClick={scrollToSection('.site-nav')}>
+            <img src="/font-showroom-logo.svg" alt="Font Showroom" />
+          </a>
           <p>A small corner of the internet<br />for type that has something to say.<br /><span>Photography via Unsplash</span></p>
           <a href="#collection" onClick={scrollToSection('#collection')}>Back to the collection ↑</a>
         </footer>

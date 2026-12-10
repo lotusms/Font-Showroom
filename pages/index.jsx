@@ -392,9 +392,9 @@ export function FontSite({ fonts, view = 'home' }) {
           <div>
             <span className="eyebrow dark"><i /> Built to be explored</span>
             <h2>A showroom for type<br />with something to <em>say.</em></h2>
+            <p className="home-intro-description">Font Showroom is your space to discover a voice, inspect every character, and test real words before a typeface becomes part of the work.</p>
           </div>
           <div className="home-intro-copy">
-            <p>Font Showroom is your space to discover a voice, inspect every character, and test real words before a typeface becomes part of the work.</p>
             <div className="home-intro-actions">
               <a href="/collection">Browse all {fonts.length.toLocaleString()} families <span>↗</span></a>
               <a href="/playground">Open the playground <span>↗</span></a>
@@ -407,7 +407,6 @@ export function FontSite({ fonts, view = 'home' }) {
           <div className="daily-font-shade" />
           <div className="daily-font-topline">
             <span>Font of the day</span>
-            <span>{dailyTheme.category} / 365</span>
           </div>
           <div className="daily-font-copy">
             <span>{dailyTheme.kicker}</span>

@@ -93,10 +93,11 @@ h1 em, h2 em { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400
 .hero-meta { position: absolute; left: 6vw; right: 6vw; bottom: 22px; display: flex; justify-content: space-between; font: 9px 'DM Mono', monospace; color: #74736d; text-transform: uppercase; letter-spacing: .15em; }
 .hero-meta span:last-child { color: #bab9b3; }
 
-.home-intro { display: grid; grid-template-columns: 1.45fr .55fr; gap: 9vw; align-items: end; }
+.home-intro { display: grid; grid-template-columns: 1.45fr .55fr; gap: 9vw; align-items: start; }
 .home-intro h2 { margin: 24px 0 0; max-width: 900px; font-size: clamp(50px, 6.3vw, 92px); line-height: .93; letter-spacing: -.065em; font-weight: 500; }
 .home-intro h2 em { color: var(--orange); font-family: 'Instrument Serif', serif; font-weight: 400; }
 .home-intro-copy > p { margin: 0; font-size: 16px; line-height: 1.8; color: #64625c; }
+.home-intro > div:first-child > .home-intro-description { max-width: 620px; margin: 30px 0 0; font-size: 16px; line-height: 1.8; color: #64625c; }
 .home-intro-actions { margin-top: 35px; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
 .home-intro-actions a { padding: 15px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
 .home-intro-actions a span { font-size: 17px; }

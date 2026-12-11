@@ -82,7 +82,7 @@ export default async function handler(request, response) {
         displayName: familyName,
         classification,
         files,
-        order: snapshot.exists ? snapshot.data().order || 100000 : 100000 + Date.now(),
+        order: snapshot.exists ? snapshot.data().order ?? 0 : -Date.now(),
         image: {
           path: externalImageUrl ? '' : imagePath,
           url: externalImageUrl || '',

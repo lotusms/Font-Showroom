@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FiEdit2, FiPlus, FiSearch, FiType, FiUpload, FiX } from 'react-icons/fi';
+import { FiCheck, FiChevronDown, FiEdit2, FiPlus, FiSearch, FiUpload, FiX } from 'react-icons/fi';
+import { getFirebaseAuth } from '../../lib/firebase-client';
 import AdminLayout from '../../components/AdminLayout';
 import { firebaseAdminDb } from '../../lib/firebase-admin';
 import { getSessionUser } from '../../lib/user-session';
-import { serializeSessionCookie } from '../../lib/auth-session';
+import { getCookie, serializeSessionCookie, SESSION_COOKIE } from '../../lib/auth-session';
 
 function cleanFontName(filename) {
   return filename
@@ -51,6 +52,42 @@ function AdminFontSample({ font }) {
     <div className="font-admin-sample">
       <strong style={{ fontFamily: family }}>{font.displayName}</strong>
       <small>{font.source === 'firebase' ? 'Firebase Storage' : 'Local collection'}</small>
+    </div>
+  );
+}
+
+function CustomSelect({ label, value, options, onChange }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="admin-custom-select">
+      <span>{label}</span>
+      <button
+        type="button"
+        className="admin-custom-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span>{value}</span>
+        <FiChevronDown className={open ? 'open' : ''} />
+      </button>
+      {open && (
+        <div className="admin-custom-menu" role="listbox" aria-label={label}>
+          {options.map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="option"
+              aria-selected={option === value}
+              className={option === value ? 'active' : ''}
+              onClick={() => { onChange(option); setOpen(false); }}
+            >
+              <span>{option}</span>
+              {option === value && <FiCheck />}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -158,7 +195,10 @@ export default function AdminFonts({ user, fonts }) {
     event.preventDefault();
     setImageSearching(true);
     setNotice('');
-    const response = await fetch(`/api/admin/unsplash?q=${encodeURIComponent(imageQuery)}`);
+    const token = await getFirebaseAuth().currentUser?.getIdToken();
+    const response = await fetch(`/api/admin/unsplash?q=${encodeURIComponent(imageQuery)}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
     const result = await response.json();
     setImageSearching(false);
     if (!response.ok) return setNotice(result.error || 'Image search failed.');
@@ -167,7 +207,10 @@ export default function AdminFonts({ user, fonts }) {
 
   const selectUnsplashImage = async (photo) => {
     setImageSearching(true);
-    const response = await fetch(`/api/admin/unsplash?trigger=${encodeURIComponent(photo.downloadLocation)}`);
+    const token = await getFirebaseAuth().currentUser?.getIdToken();
+    const response = await fetch(`/api/admin/unsplash?trigger=${encodeURIComponent(photo.downloadLocation)}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
     const result = await response.json();
     setImageSearching(false);
     if (!response.ok) return setNotice('This Unsplash image could not be prepared.');
@@ -238,7 +281,12 @@ export default function AdminFonts({ user, fonts }) {
             <span>Edit font family</span>
             <h2>{editing.displayName}</h2>
             <label>Display name<input required value={editForm.displayName} onChange={(event) => setEditForm({ ...editForm, displayName: event.target.value })} /></label>
-            <label>Classification<select value={editForm.classification} onChange={(event) => setEditForm({ ...editForm, classification: event.target.value })}>{['Display', 'Serif', 'Sans serif', 'Slab serif', 'Script', 'Handwritten', 'Monospace'].map((item) => <option key={item}>{item}</option>)}</select></label>
+            <CustomSelect
+              label="Classification"
+              value={editForm.classification}
+              options={['Display', 'Serif', 'Sans serif', 'Slab serif', 'Script', 'Handwritten', 'Monospace']}
+              onChange={(classification) => setEditForm({ ...editForm, classification })}
+            />
             <button className="admin-primary-action" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
           </form>
         </div>
@@ -257,8 +305,18 @@ export default function AdminFonts({ user, fonts }) {
                 <label className={`font-upload-zone ${dragTarget === 'font' ? 'dragging' : ''}`} onDragEnter={() => setDragTarget('font')} onDragOver={(event) => event.preventDefault()} onDragLeave={() => setDragTarget('')} onDrop={(event) => dropFile('font', event)}><FiUpload /><strong>{dragTarget === 'font' ? 'Drop font file here' : 'Choose or drag TTF / OTF file'}</strong><small>{upload.file ? upload.file.name : 'Up to 10 MB'}</small><input type="file" required accept=".ttf,.otf" onChange={(event) => setUpload({ ...upload, file: event.target.files?.[0] || null })} /></label>
                 <label>Family name<input required value={upload.familyName} onChange={(event) => setUpload({ ...upload, familyName: event.target.value })} placeholder="My new font" /></label>
                 <div className="admin-form-row">
-                  <label>Style<select value={upload.style} onChange={(event) => setUpload({ ...upload, style: event.target.value })}>{['Regular', 'Thin', 'Light', 'Medium', 'Semi Bold', 'Bold', 'Extra Bold', 'Black', 'Italic'].map((item) => <option key={item}>{item}</option>)}</select></label>
-                  <label>Classification<select value={upload.classification} onChange={(event) => setUpload({ ...upload, classification: event.target.value })}>{['Display', 'Serif', 'Sans serif', 'Slab serif', 'Script', 'Handwritten', 'Monospace'].map((item) => <option key={item}>{item}</option>)}</select></label>
+                  <CustomSelect
+                    label="Style"
+                    value={upload.style}
+                    options={['Thin', 'Light', 'Regular', 'Medium', 'Semi Bold', 'Bold', 'Extra Bold', 'Black', 'Italic']}
+                    onChange={(style) => setUpload({ ...upload, style })}
+                  />
+                  <CustomSelect
+                    label="Classification"
+                    value={upload.classification}
+                    options={['Display', 'Serif', 'Sans serif', 'Slab serif', 'Script', 'Handwritten', 'Monospace']}
+                    onChange={(classification) => setUpload({ ...upload, classification })}
+                  />
                 </div>
               </section>
 
@@ -312,6 +370,8 @@ export async function getServerSideProps({ req, res }) {
     const user = await getSessionUser(req);
     if (!user) return { redirect: { destination: '/admin/login', permanent: false } };
     if (user.role !== 'admin') return { redirect: { destination: '/member/profile', permanent: false } };
+    const sessionCookie = getCookie(req, SESSION_COOKIE);
+    if (sessionCookie) res.setHeader('Set-Cookie', serializeSessionCookie(sessionCookie));
 
     const documents = await firebaseAdminDb.collection('fonts').orderBy('order').get();
     const fonts = documents.docs.map((document) => {

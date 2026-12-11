@@ -413,6 +413,16 @@ footer p span { display: inline-block; margin-top: 5px; font: 8px 'DM Mono', mon
 .admin-modal > label, .admin-form-row label { display: block; margin-bottom: 18px; font: 8px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .1em; color: #65645e; }
 .admin-modal input:not([type="file"]), .admin-modal select { width: 100%; height: 43px; margin-top: 7px; border: 1px solid var(--line); border-radius: 0; background: #fff; padding: 0 11px; color: var(--ink); font: 12px 'DM Sans', sans-serif; text-transform: none; letter-spacing: normal; outline: 0; }
 .admin-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.admin-custom-select { position: relative; min-width: 0; margin-bottom: 18px; }
+.admin-custom-select > span { display: block; margin-bottom: 7px; font: 8px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .1em; color: #65645e; }
+.admin-custom-trigger { width: 100%; height: 43px; border: 1px solid var(--line); background: white; color: var(--ink); padding: 0 11px; display: flex; align-items: center; justify-content: space-between; font-size: 12px; cursor: pointer; }
+.admin-custom-trigger svg { width: 14px; transition: transform .18s; }
+.admin-custom-trigger svg.open { transform: rotate(180deg); }
+.admin-custom-menu { position: absolute; z-index: 15; top: calc(100% - 1px); left: 0; right: 0; max-height: 230px; overflow-y: auto; padding: 5px; background: #f8f5ee; border: 1px solid var(--line); box-shadow: 0 14px 35px rgba(0,0,0,.18); }
+.admin-custom-menu button { width: 100%; min-height: 36px; padding: 0 9px; border: 0; border-radius: 2px; background: transparent; color: var(--ink); display: flex; justify-content: space-between; align-items: center; font-size: 11px; text-align: left; cursor: pointer; }
+.admin-custom-menu button:hover, .admin-custom-menu button.active { background: #e5dfd4; }
+.admin-custom-menu button.active { box-shadow: inset 2px 0 var(--orange); }
+.admin-custom-menu button svg { width: 12px; color: var(--orange); }
 .admin-primary-action { width: 100%; margin-top: 4px; }
 .font-upload-zone { min-height: 145px; border: 1px dashed #8e8b82; background: rgba(255,255,255,.35); display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
 .font-upload-zone > svg { width: 24px; height: 24px; color: var(--orange); }

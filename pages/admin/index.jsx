@@ -1,7 +1,7 @@
 import { FiActivity, FiDownload, FiFileText, FiGrid, FiType, FiUsers } from 'react-icons/fi';
 import AdminLayout from '../../components/AdminLayout';
 import { getSessionUser } from '../../lib/user-session';
-import { serializeSessionCookie } from '../../lib/auth-session';
+import { getCookie, serializeSessionCookie, SESSION_COOKIE } from '../../lib/auth-session';
 
 export default function AdminDashboard({ user, stats }) {
   return (
@@ -50,6 +50,8 @@ export async function getServerSideProps({ req, res }) {
     const account = await getSessionUser(req);
     if (!account) return { redirect: { destination: '/admin/login', permanent: false } };
     if (account.role !== 'admin') return { redirect: { destination: '/member/profile', permanent: false } };
+    const sessionCookie = getCookie(req, SESSION_COOKIE);
+    if (sessionCookie) res.setHeader('Set-Cookie', serializeSessionCookie(sessionCookie));
     const { loadFontCatalog } = await import('../../lib/font-catalog');
     const fonts = await loadFontCatalog();
     const fontFiles = fonts.flatMap((font) => font.variants);

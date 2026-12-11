@@ -70,6 +70,7 @@ export default function AdminFonts({ user, fonts }) {
   const [selectedUnsplash, setSelectedUnsplash] = useState(null);
   const [selectedImagePreview, setSelectedImagePreview] = useState('');
   const [imageSearching, setImageSearching] = useState(false);
+  const [dragTarget, setDragTarget] = useState('');
   const [listPage, setListPage] = useState(1);
 
   const filtered = useMemo(() => {
@@ -175,6 +176,22 @@ export default function AdminFonts({ user, fonts }) {
     setSelectedUnsplash(photo);
   };
 
+  const dropFile = (kind, event) => {
+    event.preventDefault();
+    setDragTarget('');
+    const file = event.dataTransfer.files?.[0];
+    if (!file) return;
+    if (kind === 'font') {
+      if (!/\.(ttf|otf)$/i.test(file.name)) return setNotice('Drop a TTF or OTF font file.');
+      setUpload((current) => ({ ...current, file }));
+      return;
+    }
+    if (!/\.(jpg|jpeg|png|webp)$/i.test(file.name)) return setNotice('Drop a JPG, PNG, or WebP image.');
+    setSelectedImagePreview(URL.createObjectURL(file));
+    setUpload((current) => ({ ...current, image: file }));
+    setSelectedUnsplash(null);
+  };
+
   return (
     <AdminLayout user={user} title="Font Collection" activeSection="fonts">
       <header className="font-admin-heading">
@@ -237,7 +254,7 @@ export default function AdminFonts({ user, fonts }) {
             <div className="font-drawer-body">
               <section className="font-drawer-details">
                 <span>Font file</span>
-                <label className="font-upload-zone"><FiUpload /><strong>Choose TTF or OTF file</strong><small>{upload.file ? upload.file.name : 'Up to 10 MB'}</small><input type="file" required accept=".ttf,.otf" onChange={(event) => setUpload({ ...upload, file: event.target.files?.[0] || null })} /></label>
+                <label className={`font-upload-zone ${dragTarget === 'font' ? 'dragging' : ''}`} onDragEnter={() => setDragTarget('font')} onDragOver={(event) => event.preventDefault()} onDragLeave={() => setDragTarget('')} onDrop={(event) => dropFile('font', event)}><FiUpload /><strong>{dragTarget === 'font' ? 'Drop font file here' : 'Choose or drag TTF / OTF file'}</strong><small>{upload.file ? upload.file.name : 'Up to 10 MB'}</small><input type="file" required accept=".ttf,.otf" onChange={(event) => setUpload({ ...upload, file: event.target.files?.[0] || null })} /></label>
                 <label>Family name<input required value={upload.familyName} onChange={(event) => setUpload({ ...upload, familyName: event.target.value })} placeholder="My new font" /></label>
                 <div className="admin-form-row">
                   <label>Style<select value={upload.style} onChange={(event) => setUpload({ ...upload, style: event.target.value })}>{['Regular', 'Thin', 'Light', 'Medium', 'Semi Bold', 'Bold', 'Extra Bold', 'Black', 'Italic'].map((item) => <option key={item}>{item}</option>)}</select></label>
@@ -252,7 +269,7 @@ export default function AdminFonts({ user, fonts }) {
                   <button type="button" className={imageSource === 'unsplash' ? 'active' : ''} onClick={() => setImageSource('unsplash')}>Search Unsplash</button>
                 </div>
                 {imageSource === 'upload' ? (
-                  <label className="font-upload-zone image-upload-zone"><FiUpload /><strong>Choose showcase image</strong><small>{upload.image ? upload.image.name : 'JPG, PNG, or WebP up to 8 MB'}</small><input type="file" required={!upload.image && !selectedUnsplash} accept=".jpg,.jpeg,.png,.webp" onChange={(event) => { const file = event.target.files?.[0] || null; setSelectedImagePreview(file ? URL.createObjectURL(file) : ''); setUpload({ ...upload, image: file }); setSelectedUnsplash(null); }} /></label>
+                  <label className={`font-upload-zone image-upload-zone ${dragTarget === 'image' ? 'dragging' : ''}`} onDragEnter={() => setDragTarget('image')} onDragOver={(event) => event.preventDefault()} onDragLeave={() => setDragTarget('')} onDrop={(event) => dropFile('image', event)}><FiUpload /><strong>{dragTarget === 'image' ? 'Drop showcase image here' : 'Choose or drag showcase image'}</strong><small>{upload.image ? upload.image.name : 'JPG, PNG, or WebP up to 8 MB'}</small><input type="file" required={!upload.image && !selectedUnsplash} accept=".jpg,.jpeg,.png,.webp" onChange={(event) => { const file = event.target.files?.[0] || null; setSelectedImagePreview(file ? URL.createObjectURL(file) : ''); setUpload({ ...upload, image: file }); setSelectedUnsplash(null); }} /></label>
                 ) : (
                   <div className="unsplash-browser">
                     <div className="unsplash-search">

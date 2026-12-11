@@ -419,6 +419,9 @@ footer p span { display: inline-block; margin-top: 5px; font: 8px 'DM Mono', mon
 .font-upload-zone strong { color: var(--ink); font: 11px 'DM Sans', sans-serif; text-transform: none; letter-spacing: normal; }
 .font-upload-zone small { color: #77756e; font: 9px 'DM Mono', monospace; text-transform: none; letter-spacing: normal; }
 .font-upload-zone input { display: none; }
+.font-upload-zone.dragging { border-color: var(--ink); background: rgba(231,255,95,.28); box-shadow: inset 0 0 0 2px var(--acid); }
+.font-upload-zone.dragging > svg { transform: translateY(-4px); color: var(--ink); }
+.font-upload-zone > svg { transition: transform .18s, color .18s; }
 .font-drawer-backdrop { position: fixed; z-index: 100; inset: 0; background: rgba(16,16,15,.58); display: flex; justify-content: flex-end; }
 .font-drawer { width: min(90vw, 1160px); height: 100vh; background: #f5f1e9; display: flex; flex-direction: column; box-shadow: -25px 0 80px rgba(0,0,0,.28); animation: drawer-in .25s ease-out; }
 @keyframes drawer-in { from { transform: translateX(100%); } to { transform: translateX(0); } }

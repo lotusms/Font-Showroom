@@ -57,6 +57,11 @@ export default async function handler(request, response) {
       const classification = String(request.body.classification || 'Display');
       const style = String(request.body.style || 'Regular');
       const id = familyName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const reference = firebaseAdminDb.collection('fonts').doc(id);
+      const snapshot = await reference.get();
+      if (snapshot.exists) {
+        return response.status(409).json({ error: `${snapshot.data().displayName || familyName} already exists in the collection.` });
+      }
       const path = `fonts/${Date.now()}-${originalName}`;
       const imageExtension = imageName.split('.').pop().toLowerCase();
       const imagePath = `font-images/${id}-${Date.now()}.${imageExtension || 'jpg'}`;
@@ -74,8 +79,6 @@ export default async function handler(request, response) {
         });
       }
 
-      const reference = firebaseAdminDb.collection('fonts').doc(id);
-      const snapshot = await reference.get();
       const files = snapshot.exists ? snapshot.data().files || [] : [];
       files.push({ fileName: originalName, style, path });
       await reference.set({

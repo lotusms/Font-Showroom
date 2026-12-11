@@ -106,6 +106,7 @@ export default function AdminFonts({ user, fonts }) {
   const [unsplashResults, setUnsplashResults] = useState([]);
   const [selectedUnsplash, setSelectedUnsplash] = useState(null);
   const [selectedImagePreview, setSelectedImagePreview] = useState('');
+  const [previewFontFamily, setPreviewFontFamily] = useState('serif');
   const [imageSearching, setImageSearching] = useState(false);
   const [dragTarget, setDragTarget] = useState('');
   const [listPage, setListPage] = useState(1);
@@ -123,6 +124,33 @@ export default function AdminFonts({ user, fonts }) {
   useEffect(() => {
     setListPage(1);
   }, [query]);
+
+  useEffect(() => {
+    if (!upload.file) {
+      setPreviewFontFamily('serif');
+      return;
+    }
+    const objectUrl = URL.createObjectURL(upload.file);
+    const familyName = `UploadPreview${Date.now()}`;
+    const format = upload.file.name.toLowerCase().endsWith('.otf') ? 'opentype' : 'truetype';
+    const face = new FontFace(familyName, `url("${objectUrl}") format("${format}")`);
+    let active = true;
+    face.load().then((loaded) => {
+      document.fonts.add(loaded);
+      if (active) setPreviewFontFamily(`"${familyName}"`);
+    }).catch(() => {
+      if (active) setPreviewFontFamily('serif');
+    });
+    return () => {
+      active = false;
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [upload.file]);
+
+  const candidateFamilyName = upload.familyName.trim() || (upload.file ? cleanFontName(upload.file.name) : '');
+  const duplicateFamily = fontList.find((font) => (
+    familyId(font.displayName) === familyId(candidateFamilyName)
+  ));
 
   const openEdit = (font) => {
     setNotice('');
@@ -150,6 +178,7 @@ export default function AdminFonts({ user, fonts }) {
     event.preventDefault();
     if (!upload.file) return setNotice('Choose or drop a TTF or OTF font file.');
     if (!upload.image && !selectedUnsplash) return setNotice('Choose, drop, or search for a showcase image.');
+    if (duplicateFamily) return setNotice(`${duplicateFamily.displayName} already exists. Open it in the collection to edit its styles and details.`);
     if (!upload.familyName.trim() && upload.file) setUpload((current) => ({ ...current, familyName: cleanFontName(upload.file.name) }));
     setBusy(true);
     const readFile = (file) => new Promise((resolve, reject) => {
@@ -305,6 +334,7 @@ export default function AdminFonts({ user, fonts }) {
                 <span>Font file</span>
                 <label className={`font-upload-zone ${dragTarget === 'font' ? 'dragging' : ''}`} onDragEnter={() => setDragTarget('font')} onDragOver={(event) => event.preventDefault()} onDragLeave={() => setDragTarget('')} onDrop={(event) => dropFile('font', event)}><FiUpload /><strong>{dragTarget === 'font' ? 'Drop font file here' : 'Choose or drag TTF / OTF file'}</strong><small>{upload.file ? upload.file.name : 'Up to 10 MB'}</small><input type="file" accept=".ttf,.otf" onChange={(event) => setUpload({ ...upload, file: event.target.files?.[0] || null })} /></label>
                 <label>Family name<input value={upload.familyName} onChange={(event) => setUpload({ ...upload, familyName: event.target.value })} placeholder="Optional — inferred from file name" /></label>
+                {duplicateFamily && <div className="duplicate-font-warning"><strong>{duplicateFamily.displayName} already exists.</strong><span>Open the existing family to edit its details instead of creating a duplicate.</span></div>}
                 <div className="admin-form-row">
                   <CustomSelect
                     label="Style"
@@ -350,14 +380,33 @@ export default function AdminFonts({ user, fonts }) {
                 {(upload.image || selectedUnsplash) && (
                   <div className="selected-image-preview">
                     <img src={selectedImagePreview} alt="Selected showcase" />
-                    <div><strong>{selectedUnsplash ? `Unsplash photo by ${selectedUnsplash.photographer}` : upload.image.name}</strong><span>{selectedUnsplash ? 'Hotlinked image selected for this font' : `${Math.round(upload.image.size / 1024)} KB`}</span></div>
+                    <div>
+                      <strong>{selectedUnsplash ? (
+                        <>Photo by <a href={selectedUnsplash.photographerUrl} target="_blank" rel="noreferrer">{selectedUnsplash.photographer}</a> on <a href="https://unsplash.com/" target="_blank" rel="noreferrer">Unsplash</a></>
+                      ) : upload.image.name}</strong>
+                      <span>{selectedUnsplash ? 'Hotlinked image selected for this font' : `${Math.round(upload.image.size / 1024)} KB`}</span>
+                    </div>
+                  </div>
+                )}
+                {(upload.file || upload.image || selectedUnsplash) && (
+                  <div
+                    className="upload-live-preview"
+                    style={{
+                      backgroundImage: selectedImagePreview
+                        ? `linear-gradient(rgba(10,10,10,.52), rgba(10,10,10,.52)), url("${selectedImagePreview}")`
+                        : 'linear-gradient(135deg, #282824, #64604f)',
+                    }}
+                  >
+                    <span>Live font preview</span>
+                    <strong style={{ fontFamily: previewFontFamily }}>{candidateFamilyName || 'Your font'}</strong>
+                    <p style={{ fontFamily: previewFontFamily }}>Make every letter mean something.</p>
                   </div>
                 )}
               </section>
             </div>
             <footer className="font-drawer-footer">
               <p>Font files and images are stored in Firebase. Public previews update after a successful upload.</p>
-              <button className="admin-primary-action" disabled={busy}>{busy ? 'Uploading…' : 'Add font to collection'}</button>
+              <button className="admin-primary-action" disabled={busy || Boolean(duplicateFamily)}>{busy ? 'Uploading…' : duplicateFamily ? 'Font already exists' : 'Add font to collection'}</button>
             </footer>
           </form>
         </div>
@@ -395,7 +444,7 @@ export async function getServerSideProps({ req, res }) {
           picture: user.photoURL,
           role: user.role,
         },
-        fonts,
+        fonts: fonts.sort((a, b) => a.displayName.localeCompare(b.displayName)),
       },
     };
   } catch {

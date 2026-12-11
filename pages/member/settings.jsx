@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import MemberLayout from '../../components/MemberLayout';
-import { firebaseAuth } from '../../lib/firebase-client';
+import { getFirebaseAuth } from '../../lib/firebase-client';
 import { getSessionUser } from '../../lib/user-session';
 
 export default function SettingsPage({ user }) {
@@ -31,7 +31,7 @@ export default function SettingsPage({ user }) {
     setError('');
     setResetSent(false);
     try {
-      await sendPasswordResetEmail(firebaseAuth, user.email);
+      await sendPasswordResetEmail(getFirebaseAuth(), user.email);
       setResetSent(true);
     } catch (requestError) {
       setError(requestError.code === 'auth/too-many-requests' ? 'Please wait before requesting another email.' : 'Unable to send the password reset email.');

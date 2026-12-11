@@ -12,7 +12,7 @@ import {
 } from 'firebase/auth';
 import { FcGoogle } from 'react-icons/fc';
 import { FiArrowLeft, FiEye, FiEyeOff, FiLoader, FiMail } from 'react-icons/fi';
-import { firebaseAuth } from '../lib/firebase-client';
+import { getFirebaseAuth } from '../lib/firebase-client';
 
 const messages = {
   'auth/invalid-credential': 'The email or password is incorrect.',
@@ -60,15 +60,15 @@ export default function AdminAuth({ mode }) {
     setBusy(true);
     try {
       if (isReset) {
-        await sendPasswordResetEmail(firebaseAuth, email);
+        await sendPasswordResetEmail(getFirebaseAuth(), email);
         setSuccess(`Password reset instructions were sent to ${email}.`);
       } else if (isRegister) {
-        const credential = await createUserWithEmailAndPassword(firebaseAuth, email, password);
+        const credential = await createUserWithEmailAndPassword(getFirebaseAuth(), email, password);
         const displayName = `${firstName} ${lastName}`.trim();
         if (displayName) await updateProfile(credential.user, { displayName });
         await finishLogin(credential.user, { firstName: firstName.trim(), lastName: lastName.trim() });
       } else {
-        const credential = await signInWithEmailAndPassword(firebaseAuth, email, password);
+        const credential = await signInWithEmailAndPassword(getFirebaseAuth(), email, password);
         const [firstName = '', ...lastNameParts] = (credential.user.displayName || '').trim().split(/\s+/);
         await finishLogin(credential.user, { firstName, lastName: lastNameParts.join(' ') });
       }
@@ -83,7 +83,7 @@ export default function AdminAuth({ mode }) {
     setError('');
     setBusy(true);
     try {
-      const credential = await signInWithPopup(firebaseAuth, new GoogleAuthProvider());
+      const credential = await signInWithPopup(getFirebaseAuth(), new GoogleAuthProvider());
       await finishLogin(credential.user);
     } catch (requestError) {
       setError(messages[requestError.code] || 'Google sign-in could not be completed.');

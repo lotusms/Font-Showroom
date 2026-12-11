@@ -2,7 +2,7 @@ import Head from 'next/head';
 import { useState } from 'react';
 import { signOut } from 'firebase/auth';
 import { FiChevronDown, FiGrid, FiLogOut, FiMenu, FiSearch, FiSettings, FiType, FiUser, FiX } from 'react-icons/fi';
-import { firebaseAuth } from '../lib/firebase-client';
+import { getFirebaseAuth } from '../lib/firebase-client';
 
 export default function AdminLayout({ user, title, children, contentClassName = 'admin-content', activeSection = 'overview' }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -14,7 +14,7 @@ export default function AdminLayout({ user, title, children, contentClassName = 
   const logout = async () => {
     setSigningOut(true);
     await fetch('/api/auth/logout', { method: 'POST' });
-    await signOut(firebaseAuth);
+    await signOut(getFirebaseAuth());
     window.location.href = '/admin/login';
   };
 

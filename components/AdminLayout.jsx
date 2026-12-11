@@ -35,7 +35,6 @@ export default function AdminLayout({ user, title, children, contentClassName = 
           </nav>
           <div className="admin-sidebar-bottom">
             <a href="/"><FiSettings /> View website</a>
-            <button type="button" onClick={logout} disabled={signingOut}><FiLogOut /> {signingOut ? 'Signing out…' : 'Sign out'}</button>
           </div>
         </aside>
         {menuOpen && <button className="admin-overlay" type="button" onClick={() => setMenuOpen(false)} aria-label="Close navigation" />}

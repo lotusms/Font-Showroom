@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FiCheck, FiChevronDown, FiEdit2, FiPlus, FiSearch, FiUpload, FiX } from 'react-icons/fi';
+import { FiAlertTriangle, FiCheck, FiChevronDown, FiEdit2, FiImage, FiPlus, FiSearch, FiTrash2, FiType, FiUpload, FiX } from 'react-icons/fi';
 import { getFirebaseAuth } from '../../lib/firebase-client';
 import AdminLayout from '../../components/AdminLayout';
 import { firebaseAdminDb } from '../../lib/firebase-admin';
@@ -61,7 +61,6 @@ function AdminFontSample({ font }) {
   return (
     <div className="font-admin-sample">
       <strong style={{ fontFamily: family }}>{font.displayName}</strong>
-      <small>{font.source === 'firebase' ? 'Firebase Storage' : 'Local collection'}</small>
     </div>
   );
 }
@@ -106,6 +105,7 @@ export default function AdminFonts({ user, fonts }) {
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [deleting, setDeleting] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [fontList, setFontList] = useState(fonts);
@@ -236,6 +236,22 @@ export default function AdminFonts({ user, fonts }) {
     setNotice(editing ? 'Font family updated.' : 'Font uploaded to the collection.');
   };
 
+  const deleteFont = async () => {
+    if (!deleting) return;
+    setBusy(true);
+    const response = await fetch('/api/admin/fonts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete', id: deleting.id }),
+    });
+    const result = await response.json();
+    setBusy(false);
+    if (!response.ok) return setNotice(result.error || 'Unable to delete the font family.');
+    setFontList((current) => current.filter((font) => font.id !== deleting.id));
+    setNotice(`${deleting.displayName} was deleted. Saved references are marked unavailable.`);
+    setDeleting(null);
+  };
+
   const searchImages = async (event) => {
     event.preventDefault();
     setImageSearching(true);
@@ -299,18 +315,54 @@ export default function AdminFonts({ user, fonts }) {
 
       <section className="font-admin-table">
         <div className="font-admin-row font-admin-table-head">
-          <span>Font family</span><span>Classification</span><span>Files</span><span>Actions</span>
+          <span>Font family</span>
+          <span>Classification</span>
+          <span>Files</span>
+          <span className="flex justify-center">Edit</span>
+          <span className="flex justify-center">Delete</span>
         </div>
         {visible.map((font) => (
           <div className="font-admin-row" key={font.id}>
-            <div className="font-admin-name"><AdminFontSample font={font} /></div>
+            <div className="font-admin-name">
+              {font.imageUrl ? <img className="font-admin-thumb mr-4" src={font.imageUrl} alt="" /> : <span className="font-admin-thumb empty" />}
+              <AdminFontSample font={font} />
+            </div>
             <span className="font-admin-category">{font.classification}</span>
             <span>{font.files.length} {font.files.length === 1 ? 'file' : 'files'}</span>
-            <button type="button" onClick={() => openEdit(font)} aria-label={`Edit ${font.displayName}`}><FiEdit2 /> Edit</button>
+            <button type="button" onClick={() => openEdit(font)} aria-label={`Edit ${font.displayName}`}><FiEdit2 /></button>
+            <button className="font-delete-button" type="button" onClick={() => setDeleting(font)} aria-label={`Delete ${font.displayName}`}><FiTrash2 /><span>Delete</span></button>
           </div>
         ))}
         {!filtered.length && <div className="font-admin-empty"><FiSearch /><strong>No fonts found</strong><span>Try a different name or classification.</span></div>}
       </section>
+      {deleting && (
+        <div className="admin-modal-backdrop" role="presentation" onMouseDown={() => !busy && setDeleting(null)}>
+          <div className="admin-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-font-title" onMouseDown={(event) => event.stopPropagation()}>
+            <button className="admin-modal-close" type="button" onClick={() => setDeleting(null)}><FiX /></button>
+            <div className="delete-dialog-heading">
+              <div className="delete-dialog-icon"><FiAlertTriangle /></div>
+              <div><span>Permanent action</span><h2 id="delete-font-title">Delete {deleting.displayName}?</h2></div>
+            </div>
+            <div className="delete-font-preview">
+              {deleting.imageUrl ? <img src={deleting.imageUrl} alt="" /> : <span />}
+              <div>
+                <strong>{deleting.displayName}</strong>
+                <small>{deleting.classification}</small>
+              </div>
+            </div>
+            <div className="delete-impact-list">
+              <div><FiType /><span><strong>{deleting.files.length} font {deleting.files.length === 1 ? 'file' : 'files'}</strong><small>Removed from Firebase Storage</small></span></div>
+              <div><FiImage /><span><strong>Showcase image</strong><small>{deleting.imageUrl ? 'Unsplash link or uploaded image removed' : 'No separate image detected'}</small></span></div>
+              <div><FiAlertTriangle /><span><strong>Saved collections</strong><small>Existing references remain marked unavailable</small></span></div>
+            </div>
+            <p className="delete-dialog-warning">This cannot be undone. The family will disappear immediately from the public collection and admin table.</p>
+            <div className="delete-dialog-actions">
+              <button type="button" onClick={() => setDeleting(null)} disabled={busy}>Cancel</button>
+              <button type="button" className="danger" onClick={deleteFont} disabled={busy}>{busy ? 'Deleting…' : 'Delete font family'}</button>
+            </div>
+          </div>
+        </div>
+      )}
       {filtered.length > rowsPerPage && (
         <div className="font-admin-pagination">
           <button type="button" disabled={listPage === 1} onClick={() => setListPage((page) => page - 1)}>Previous</button>

@@ -41,6 +41,74 @@ export default async function handler(request, response) {
     if (user.role !== 'admin') return response.status(403).json({ error: 'Administrator access is required.' });
 
     const { action } = request.body || {};
+    if (action === 'delete') {
+      const id = String(request.body.id || '');
+      if (!id) return response.status(400).json({ error: 'A font family is required.' });
+      const reference = firebaseAdminDb.collection('fonts').doc(id);
+      const snapshot = await reference.get();
+      if (!snapshot.exists) return response.status(404).json({ error: 'Font family not found.' });
+      const font = snapshot.data();
+
+      await firebaseAdminDb.collection('deletedFonts').doc(id).set({
+        id,
+        displayName: font.displayName || id,
+        deletedAt: new Date(),
+        deletedBy: user.uid,
+        available: false,
+      }, { merge: true });
+
+      const updates = [];
+      const users = await firebaseAdminDb.collection('users').get();
+      for (const document of users.docs) {
+        const userData = document.data();
+        for (const field of ['savedFonts', 'fontCollection', 'favorites', 'collections']) {
+          if (!Array.isArray(userData[field])) continue;
+          const next = userData[field].map((saved) => {
+            if (typeof saved === 'string') return saved === id ? { fontId: id, available: false, status: 'unavailable' } : saved;
+            if (saved?.fontId === id || saved?.id === id) return { ...saved, available: false, status: 'unavailable' };
+            return saved;
+          });
+          updates.push({ ref: document.ref, field, value: next });
+        }
+      }
+
+      for (const groupName of ['savedFonts', 'fontCollections', 'favorites', 'fonts']) {
+        try {
+          const matches = await firebaseAdminDb.collectionGroup(groupName).where('fontId', '==', id).get();
+          matches.forEach((document) => updates.push({
+            ref: document.ref,
+            field: null,
+            value: { available: false, status: 'unavailable', unavailableAt: new Date() },
+          }));
+        } catch {
+          // A collection group may not exist or may require a future index; array references remain covered.
+        }
+      }
+
+      let batch = firebaseAdminDb.batch();
+      let batchCount = 0;
+      for (const update of updates) {
+        if (update.field) batch.update(update.ref, { [update.field]: update.value });
+        else batch.set(update.ref, update.value, { merge: true });
+        batchCount += 1;
+        if (batchCount === 400) {
+          await batch.commit();
+          batch = firebaseAdminDb.batch();
+          batchCount = 0;
+        }
+      }
+      if (batchCount) await batch.commit();
+
+      await Promise.all((font.files || []).filter((file) => file.path).map((file) =>
+        firebaseAdminBucket.file(file.path).delete({ ignoreNotFound: true }),
+      ));
+      if (font.image?.path) {
+        await firebaseAdminBucket.file(font.image.path).delete({ ignoreNotFound: true });
+      }
+      await reference.delete();
+      return response.status(200).json({ ok: true, fontId: id });
+    }
+
     if (action === 'metadata') {
       const displayName = String(request.body.displayName || '').trim();
       const classification = String(request.body.classification || 'Display').trim();

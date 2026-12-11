@@ -1,5 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap');
 
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 :root {
   --ink: #20201e;
   --paper: #eeeae3;
@@ -180,6 +184,9 @@ h1 em, h2 em { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400
 .card-footer > span:last-child { display: flex; align-items: center; gap: 18px; }
 .card-footer > span:last-child > span { font-size: 17px; color: white; line-height: 0; }
 .pagination { display: flex; justify-content: space-between; align-items: center; padding-top: 30px; }
+.pagination-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.font-grid > .fill-last-single { grid-column: 1 / -1; }
+.font-grid > .fill-last-pair { grid-column: span 3; }
 .page-size-picker, .admin-page-size { display: flex; align-items: center; border: 1px solid var(--line); }
 .page-size-picker > span { padding: 0 9px; font: 8px 'DM Mono', monospace; text-transform: uppercase; color: #77756e; }
 .page-size-picker > button, .admin-page-size > button { min-width: 34px; height: 30px; border: 0; border-left: 1px solid var(--line); padding: 0 7px; background: transparent; color: var(--ink); font-size: 9px; cursor: pointer; }
@@ -391,21 +398,48 @@ footer p span { display: inline-block; margin-top: 5px; font: 8px 'DM Mono', mon
 .font-admin-toolbar > span { font: 9px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .1em; color: #77756e; }
 .font-admin-notice { margin-bottom: 18px; padding: 12px 14px; border: 1px solid #bfc69a; background: #e7edcf; color: #4c5b18; font-size: 11px; }
 .font-admin-table { border: 1px solid var(--line); background: #f7f4ed; }
-.font-admin-row { min-height: 74px; padding: 0 20px; display: grid; grid-template-columns: minmax(220px, 1.6fr) minmax(120px, .7fr) minmax(65px, .35fr) 80px; gap: 20px; align-items: center; border-bottom: 1px solid var(--line); font-size: 11px; }
+.font-admin-row { min-height: 74px; padding: 0 20px; display: grid; grid-template-columns: minmax(220px, 1.6fr) minmax(120px, .7fr) minmax(65px, .35fr) 70px 72px; gap: 20px; align-items: center; border-bottom: 1px solid var(--line); font-size: 11px; }
 .font-admin-row:last-child { border-bottom: 0; }
 .font-admin-table-head { min-height: 42px; background: #e8e3da; font: 7px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .12em; color: #77756e; }
 .font-admin-name { display: flex; align-items: center; min-width: 0; }
 .font-admin-name > div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.font-admin-thumb { width: 74px; height: 44px; flex: 0 0 auto; border-radius: 2px; object-fit: cover; background: #d9d5cc; }
+.font-admin-thumb.empty { display: block; }
 .font-admin-name .font-admin-sample { width: 100%; min-height: 42px; justify-content: center; padding-right: 18px; }
 .font-admin-name strong { overflow: visible; text-overflow: clip; white-space: nowrap; font-size: clamp(18px, 2vw, 27px); font-weight: 400; line-height: 1; letter-spacing: -.03em; }
 .font-admin-name small { color: #8a877f; font-size: 9px; }
 .font-admin-category { width: max-content; padding: 5px 8px; border: 1px solid var(--line); border-radius: 20px; color: #5d5b55; font: 8px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .07em; }
 .font-admin-row > button { border: 0; background: transparent; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 10px; cursor: pointer; }
 .font-admin-row > button:hover { color: var(--orange); }
+.font-admin-row > .font-delete-button { width: 66px; height: 29px; padding: 0 8px; border: 1px solid rgba(163,64,37,.35); border-radius: 2px; color: #a34025; justify-self: center; display: flex; gap: 5px; font-size: 8px; }
+.font-admin-row > .font-delete-button svg { width: 12px; }
+.font-admin-row > .font-delete-button:hover { color: #fff; background: #a34025; border-color: #a34025; }
 .font-admin-empty { min-height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #77756e; }
 .font-admin-empty svg { width: 25px; height: 25px; }
 .font-admin-empty strong { font-size: 16px; color: var(--ink); }
 .font-admin-empty span { font-size: 11px; }
+.admin-delete-dialog { width: min(100%, 540px); padding: 34px; position: relative; background: #f6f3ec; border: 1px solid rgba(255,255,255,.35); box-shadow: 0 25px 80px rgba(0,0,0,.35); text-align: left; }
+.delete-dialog-heading { display: flex; align-items: center; gap: 16px; padding-right: 25px; margin-bottom: 23px; }
+.delete-dialog-heading > div:last-child > span { font: 8px 'DM Mono', monospace; color: #9e3f24; text-transform: uppercase; letter-spacing: .14em; }
+.delete-dialog-icon { width: 48px; height: 48px; flex: 0 0 auto; border-radius: 50%; background: #efdbd3; color: #9e3f24; display: grid; place-items: center; }
+.delete-dialog-icon svg { width: 20px; height: 20px; }
+.admin-delete-dialog h2 { margin: 7px 0 0; font-size: 29px; letter-spacing: -.04em; }
+.delete-font-preview { min-height: 94px; margin-bottom: 20px; border: 1px solid var(--line); background: #ebe6dd; display: grid; grid-template-columns: 130px 1fr; }
+.delete-font-preview > img, .delete-font-preview > span { width: 130px; height: 100%; min-height: 94px; object-fit: cover; background: linear-gradient(135deg,#b8b2a7,#6d6961); }
+.delete-font-preview > div { padding: 18px; display: flex; flex-direction: column; justify-content: center; gap: 6px; min-width: 0; }
+.delete-font-preview strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; }
+.delete-font-preview small { font: 8px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .11em; color: #77756e; }
+.delete-impact-list { border: solid var(--line); border-width: 1px 0; }
+.delete-impact-list > div { min-height: 58px; display: grid; grid-template-columns: 30px 1fr; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); }
+.delete-impact-list > div:last-child { border-bottom: 0; }
+.delete-impact-list > div > svg { width: 16px; color: #8a4a35; }
+.delete-impact-list span { display: flex; flex-direction: column; gap: 3px; }
+.delete-impact-list strong { font-size: 11px; }
+.delete-impact-list small { color: #77756e; font-size: 9px; }
+.admin-delete-dialog .delete-dialog-warning { margin: 18px 0 22px; color: #874126; font-size: 10px; line-height: 1.6; }
+.delete-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.admin-delete-dialog button { min-width: 120px; height: 40px; border: 1px solid var(--line); background: transparent; font-size: 10px; cursor: pointer; }
+.admin-delete-dialog button.danger { border-color: #a34025; background: #a34025; color: white; }
 .font-admin-pagination { margin-top: 18px; display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 .font-admin-pagination > button { min-width: 72px; height: 34px; border: 1px solid var(--line); background: transparent; font-size: 9px; text-transform: uppercase; letter-spacing: .08em; cursor: pointer; }
 .font-admin-pagination > button:disabled { opacity: .35; cursor: default; }
@@ -576,6 +610,8 @@ footer p span { display: inline-block; margin-top: 5px; font: 8px 'DM Mono', mon
   .art-g { font-size: 170px; }
   .font-grid { grid-template-columns: repeat(2, 1fr); margin: 0 -6vw; }
   .font-card, .font-card:nth-child(n) { grid-column: span 1; min-height: 320px; }
+  .font-card.fill-last-single, .font-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .font-card.fill-last-pair { grid-column: span 1; }
   .section-heading { align-items: flex-start; flex-direction: column; gap: 18px; }
   .section-heading > p br, .hero-meta span:first-child { display: none; }
   .collection-toolbar { align-items: stretch; flex-direction: column; }
@@ -612,6 +648,8 @@ footer p span { display: inline-block; margin-top: 5px; font: 8px 'DM Mono', mon
   .font-grid { grid-template-columns: 1fr; margin: 0 -20px; }
   .font-card, .font-card:nth-child(n) { min-height: 300px; }
   .font-card .card-sample, .font-card:not(:nth-child(1)):not(:nth-child(2)):not(:nth-child(9)):not(:nth-child(10)) .card-sample { font-size: clamp(44px, 14vw, 64px); }
+  .font-card.fill-last-single, .font-card.fill-last-pair, .font-card:last-child:nth-child(odd) { grid-column: span 1; }
+  .font-admin-thumb { width: 64px; }
   .collection-toolbar { align-items: flex-start; gap: 15px; flex-direction: column; }
   .toolbar-summary { width: 100%; justify-content: space-between; overflow-x: auto; }
   .toolbar-summary p { display: none; }
@@ -671,6 +709,7 @@ footer p span { display: inline-block; margin-top: 5px; font: 8px 'DM Mono', mon
   .font-admin-toolbar label { width: 100%; }
   .font-admin-table-head { display: none; }
   .font-admin-row { padding: 17px; grid-template-columns: 1fr auto; gap: 12px; }
+  .font-admin-row > .font-delete-button { grid-column: 2; grid-row: 2; }
   .font-admin-row > span:nth-child(3), .font-admin-category { display: none; }
   .admin-modal { padding: 28px 22px; }
   .admin-form-row { grid-template-columns: 1fr; gap: 0; }

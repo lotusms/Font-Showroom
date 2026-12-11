@@ -152,7 +152,7 @@ async function ensureFont(font) {
   return family;
 }
 
-function FontSample({ font, onSelect, selected }) {
+function FontSample({ font, onSelect, selected, rowClass = '' }) {
   const [loaded, setLoaded] = useState(false);
   const resetTimer = useRef(null);
   const previewRef = useRef(null);
@@ -201,7 +201,7 @@ function FontSample({ font, onSelect, selected }) {
 
   return (
     <article
-      className={`font-card ${selected ? 'selected' : ''}`}
+      className={`font-card ${selected ? 'selected' : ''} ${rowClass}`}
       onClick={() => onSelect(font)}
       aria-label={`Test ${font.name}`}
       style={{
@@ -315,6 +315,12 @@ export function FontSite({ fonts, view = 'home' }) {
   const fontOfDay = fonts[dailyIndex % Math.min(fonts.length, 365)];
   const dailyVariant = fontOfDay.variants[0];
   const dailyTheme = DAILY_THEMES[dailyIndex % DAILY_THEMES.length];
+  const finalRowClass = (index) => {
+    const remainder = visible.length % 10;
+    if ([1, 3, 6, 9].includes(remainder) && index === visible.length - 1) return 'fill-last-single';
+    if ([2, 4, 7].includes(remainder) && index >= visible.length - 2) return 'fill-last-pair';
+    return '';
+  };
 
   useEffect(() => {
     let active = true;
@@ -513,12 +519,13 @@ export function FontSite({ fonts, view = 'home' }) {
           </div>
 
           <div className="font-grid">
-            {visible.map((font) => (
+            {visible.map((font, index) => (
               <FontSample
                 font={font}
                 key={font.name}
                 onSelect={chooseFont}
                 selected={selected.name === font.name}
+                rowClass={finalRowClass(index)}
               />
             ))}
           </div>
@@ -535,7 +542,7 @@ export function FontSite({ fonts, view = 'home' }) {
           {!!filtered.length && (
             <div className="pagination">
               <button type="button" disabled={page === 1} onClick={() => changePage(page - 1)}>← Previous</button>
-              <div className="flex flex-col items-center justify-center-safe">
+              <div className="pagination-center">
                 <div className="page-size-picker" aria-label="Fonts per page">
                   <span>Show</span>
                   {[12, 24, 48, 96].map((size) => (

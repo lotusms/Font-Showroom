@@ -1,4 +1,4 @@
-import { firebaseAdminDb, firebaseAdminStorage } from '../../../lib/firebase-admin';
+import { firebaseAdminBucket, firebaseAdminDb } from '../../../lib/firebase-admin';
 import { getSessionUser } from '../../../lib/user-session';
 
 export const config = {
@@ -57,12 +57,12 @@ export default async function handler(request, response) {
       const imageExtension = imageName.split('.').pop().toLowerCase();
       const imagePath = `font-images/${id}-${Date.now()}.${imageExtension}`;
 
-      await firebaseAdminStorage.bucket().file(path).save(bytes, {
+      await firebaseAdminBucket.file(path).save(bytes, {
         contentType: originalName.toLowerCase().endsWith('.otf') ? 'font/otf' : 'font/ttf',
         resumable: false,
         metadata: { cacheControl: 'public,max-age=31536000,immutable' },
       });
-      await firebaseAdminStorage.bucket().file(imagePath).save(imageBytes, {
+      await firebaseAdminBucket.file(imagePath).save(imageBytes, {
         contentType: imageExtension === 'png' ? 'image/png' : imageExtension === 'webp' ? 'image/webp' : 'image/jpeg',
         resumable: false,
         metadata: { cacheControl: 'public,max-age=31536000,immutable' },

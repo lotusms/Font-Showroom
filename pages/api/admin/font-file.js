@@ -1,4 +1,4 @@
-import { firebaseAdminStorage } from '../../../lib/firebase-admin';
+import { firebaseAdminBucket } from '../../../lib/firebase-admin';
 import { getSessionUser } from '../../../lib/user-session';
 
 export default async function handler(request, response) {
@@ -16,7 +16,7 @@ export default async function handler(request, response) {
     if (!objectPath.startsWith('fonts/') || !/\.(ttf|otf)$/i.test(objectPath) || objectPath.includes('..')) {
       return response.status(400).json({ error: 'Invalid font path.' });
     }
-    const [contents] = await firebaseAdminStorage.bucket().file(objectPath).download();
+    const [contents] = await firebaseAdminBucket.file(objectPath).download();
     response.setHeader('Content-Type', objectPath.toLowerCase().endsWith('.otf') ? 'font/otf' : 'font/ttf');
     response.setHeader('Cache-Control', 'private, max-age=300');
     return response.status(200).send(contents);

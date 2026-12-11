@@ -1,8 +1,7 @@
-import fs from 'fs';
-import path from 'path';
 import Head from 'next/head';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SiteFooter, SiteHeader } from '../components/SiteLayout';
+import { catalogAssetUrl } from '../lib/catalog-url';
 
 const PAGE_SIZE = 10;
 const DAILY_THEMES = [
@@ -28,7 +27,7 @@ const WEIGHTS = [
   { label: 'Regular', icon: 'A', className: 'weight-regular' },
   { label: 'Thick', icon: 'A', className: 'weight-thick' },
 ];
-const imageFor = (index) => `/font-images/font-showcase-${String(index + 1).padStart(4, '0')}.jpg`;
+const imageFor = (font) => catalogAssetUrl(font.imagePath);
 
 function classifyFont(name) {
   const value = name.toLowerCase();
@@ -131,8 +130,8 @@ function familyFor(font) {
   return `ShowroomFont${font.index}`;
 }
 
-function fontUrl(filename) {
-  return `/fonts/${encodeURIComponent(filename)}`;
+function fontUrl(font) {
+  return font.storagePath ? catalogAssetUrl(font.storagePath) : `/fonts/${encodeURIComponent(font.file)}`;
 }
 
 async function ensureFont(font) {
@@ -140,7 +139,7 @@ async function ensureFont(font) {
   const loaded = Array.from(document.fonts).some((face) => face.family === family);
   if (!loaded) {
     const format = font.extension.toLowerCase() === 'ttf' ? 'truetype' : 'opentype';
-    const face = new FontFace(family, `url("${fontUrl(font.file)}") format("${format}")`);
+    const face = new FontFace(family, `url("${fontUrl(font)}") format("${format}")`);
     await face.load();
     document.fonts.add(face);
   }
@@ -191,7 +190,7 @@ function FontSample({ font, onSelect, selected }) {
     >
       <img
         className="card-image"
-        src={imageFor(font.imageIndex)}
+        src={imageFor(font)}
         alt=""
         loading="eager"
         decoding="sync"
@@ -201,7 +200,7 @@ function FontSample({ font, onSelect, selected }) {
       />
       <a
         className="glyph-map-link"
-        href={`/glyphs?font=${encodeURIComponent(font.file)}`}
+        href={`/glyphs?font=${encodeURIComponent(font.id)}`}
         aria-label={`Open glyph map for ${font.name}`}
         title="View glyph map"
         onClick={(event) => event.stopPropagation()}
@@ -281,7 +280,7 @@ export function FontSite({ fonts, view = 'home' }) {
     const normalized = query.trim().toLowerCase();
     return fonts.filter((font) => (
       (!normalized || font.name.toLowerCase().includes(normalized))
-      && (!classification || classifyFont(font.name) === classification)
+      && (!classification || (font.classification || classifyFont(font.name)) === classification)
       && (!weight || weightsFor(font).includes(weight))
     ));
   }, [fonts, query, classification, weight]);
@@ -403,7 +402,7 @@ export function FontSite({ fonts, view = 'home' }) {
         </section>}
 
         {view === 'home' && <section className={`daily-font ${dailyTheme.className}`} aria-labelledby="daily-font-title">
-          <img src={imageFor(fontOfDay.imageIndex)} alt="" className="daily-font-image" />
+          <img src={imageFor(fontOfDay)} alt="" className="daily-font-image" />
           <div className="daily-font-shade" />
           <div className="daily-font-topline">
             <span>Font of the day</span>
@@ -598,7 +597,7 @@ export function FontSite({ fonts, view = 'home' }) {
                 letterSpacing: `${letterSpacing}px`,
                 lineHeight,
                 textAlign: alignment,
-                backgroundImage: `linear-gradient(rgba(16,16,15,.68), rgba(16,16,15,.68)), url("${imageFor(selected.imageIndex)}")`,
+                backgroundImage: `linear-gradient(rgba(16,16,15,.68), rgba(16,16,15,.68)), url("${imageFor(selected)}")`,
               }}
             />
             <div className="tester-controls">
@@ -630,7 +629,7 @@ export function FontSite({ fonts, view = 'home' }) {
           <div className="details-row">
             <div><span>Currently testing</span><strong>{selected.name} · {activeVariant.style}</strong></div>
             <div><span>Format</span><strong>{activeVariant.extension.toUpperCase()}</strong></div>
-            <a href={fontUrl(activeVariant.file)} download className="download-link">Download font <span>↓</span></a>
+            <a href={fontUrl(activeVariant)} download={`${activeVariant.file}`} className="download-link">Download font <span>↓</span></a>
           </div>
         </section>}
 
@@ -644,46 +643,8 @@ export default function Home(props) {
   return <FontSite {...props} view="home" />;
 }
 
-export async function getStaticProps() {
-  const directory = path.join(process.cwd(), 'public', 'fonts');
-  const files = fs.readdirSync(directory)
-    .filter((file) => /\.(ttf|otf)$/i.test(file))
-    .sort((a, b) => displayName(a).localeCompare(displayName(b)));
-  const families = new Map();
-  files.map((file, index) => parseFont(file, index)).forEach((font) => {
-    const key = font.name.toLowerCase();
-    if (!families.has(key)) families.set(key, { ...font, variants: [] });
-    const family = families.get(key);
-    if (!family.variants.some((variant) => variant.style === font.style)) family.variants.push(font);
-  });
-  const styleRank = (style) => {
-    const value = style.toLowerCase();
-    if (/hairline/.test(value)) return 100;
-    if (/ultra thin|extra thin/.test(value)) return 200;
-    if (/\bthin\b/.test(value)) return 300;
-    if (/extra light|ultra light/.test(value)) return 350;
-    if (/\blight\b/.test(value)) return 400;
-    if (/book/.test(value)) return 450;
-    if (/regular|roman|normal/.test(value)) return 500;
-    if (/\bmedium\b/.test(value)) return 550;
-    if (/semi bold|demi/.test(value)) return 600;
-    if (/\bbold\b/.test(value)) return 700;
-    if (/extra bold|ultra bold/.test(value)) return 800;
-    if (/\bblack\b/.test(value)) return 900;
-    if (/heavy/.test(value)) return 950;
-    return 520 + (/\bitalic\b|oblique/.test(value) ? 1 : 0);
-  };
-  const fonts = [...families.values()].map((family, familyIndex) => {
-    family.variants.sort((a, b) => styleRank(a.style) - styleRank(b.style) || a.style.localeCompare(b.style));
-    const representative = family.variants[0];
-    return {
-      ...family,
-      file: representative.file,
-      index: representative.index,
-      imageIndex: 299 + familyIndex,
-      extension: representative.extension,
-      classification: classifyFont(family.name),
-    };
-  });
+export async function getServerSideProps() {
+  const { loadFontCatalog } = await import('../lib/font-catalog');
+  const fonts = await loadFontCatalog();
   return { props: { fonts } };
 }

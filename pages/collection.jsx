@@ -1,7 +1,7 @@
-import { FontSite, getStaticProps } from './index';
+import { FontSite, getServerSideProps } from './index';
 
 export default function CollectionPage(props) {
   return <FontSite {...props} view="collection" />;
 }
 
-export { getStaticProps };
+export { getServerSideProps };

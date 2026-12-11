@@ -6,6 +6,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  distDir: process.env.NODE_ENV === 'development' ? '.next-dev' : '.next',
   webpack(config) {
     config.resolve.alias = {
       ...config.resolve.alias,

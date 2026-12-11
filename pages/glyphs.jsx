@@ -1,9 +1,8 @@
-import fs from 'fs';
-import path from 'path';
 import Head from 'next/head';
 import { useEffect, useMemo, useState } from 'react';
 import { FiArrowLeft } from 'react-icons/fi';
 import { SiteFooter, SiteHeader } from '../components/SiteLayout';
+import { catalogAssetUrl } from '../lib/catalog-url';
 
 const GLYPH_GROUPS = [
   {
@@ -134,7 +133,8 @@ export default function Glyphs({ family, variants, initialFile }) {
     const familyName = `GlyphFont${selectedFile.replace(/\W/g, '')}`;
     let active = true;
     const format = selectedFile.toLowerCase().endsWith('.ttf') ? 'truetype' : 'opentype';
-    const face = new FontFace(familyName, `url("/fonts/${encodeURIComponent(selectedFile)}") format("${format}")`);
+    const source = selected.storagePath ? catalogAssetUrl(selected.storagePath) : `/fonts/${encodeURIComponent(selectedFile)}`;
+    const face = new FontFace(familyName, `url("${source}") format("${format}")`);
     face.load().then((loaded) => {
       document.fonts.add(loaded);
       if (active) setLoadedFamily(`"${familyName}"`);
@@ -244,12 +244,10 @@ export default function Glyphs({ family, variants, initialFile }) {
 }
 
 export async function getServerSideProps({ query }) {
-  const directory = path.join(process.cwd(), 'public', 'fonts');
-  const files = fs.readdirSync(directory).filter((file) => /\.(ttf|otf)$/i.test(file));
+  const { loadFontCatalog } = await import('../lib/font-catalog');
+  const fonts = await loadFontCatalog();
   const requested = String(query.font || '');
-  const initial = files.find((file) => file === requested) || files[0];
-  const selected = parseVariant(initial);
-  const variants = files.map(parseVariant).filter((font) => font.name.toLowerCase() === selected.name.toLowerCase());
-  variants.sort((a, b) => styleWeightRank(a.style) - styleWeightRank(b.style) || a.style.localeCompare(b.style));
-  return { props: { family: selected.name, variants, initialFile: initial } };
+  const selectedFamily = fonts.find((font) => font.id === requested || font.file === requested || font.name === requested) || fonts[0];
+  const variants = [...selectedFamily.variants].sort((a, b) => styleWeightRank(a.style) - styleWeightRank(b.style) || a.style.localeCompare(b.style));
+  return { props: { family: selectedFamily.name, variants, initialFile: variants[0].file } };
 }

@@ -46,6 +46,7 @@ export function SiteFooter({ onSection }) {
       <nav className="footer-legal" aria-label="Legal">
         <a href="/privacy-policy">Privacy Policy</a>
         <a href="/terms-of-use">Terms of Use</a>
+        <a href="/admin/login">Admin</a>
       </nav>
     </footer>
   );

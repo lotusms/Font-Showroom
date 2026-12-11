@@ -13,11 +13,20 @@ export default async function handler(request, response) {
     if (user.role !== 'admin') return response.status(403).json({ error: 'Administrator access is required.' });
 
     const objectPath = String(request.query.path || '');
-    if (!objectPath.startsWith('fonts/') || !/\.(ttf|otf)$/i.test(objectPath) || objectPath.includes('..')) {
-      return response.status(400).json({ error: 'Invalid font path.' });
+    if ((!objectPath.startsWith('fonts/') && !objectPath.startsWith('font-images/')) || objectPath.includes('..')) {
+      return response.status(400).json({ error: 'Invalid asset path.' });
     }
     const [contents] = await firebaseAdminBucket.file(objectPath).download();
-    response.setHeader('Content-Type', objectPath.toLowerCase().endsWith('.otf') ? 'font/otf' : 'font/ttf');
+    const contentType = objectPath.toLowerCase().endsWith('.otf')
+      ? 'font/otf'
+      : objectPath.toLowerCase().endsWith('.ttf')
+        ? 'font/ttf'
+        : objectPath.toLowerCase().endsWith('.png')
+          ? 'image/png'
+          : objectPath.toLowerCase().endsWith('.webp')
+            ? 'image/webp'
+            : 'image/jpeg';
+    response.setHeader('Content-Type', contentType);
     response.setHeader('Cache-Control', 'private, max-age=300');
     return response.status(200).send(contents);
   } catch {

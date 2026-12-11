@@ -15,6 +15,16 @@ function cleanFontName(filename) {
     .trim();
 }
 
+function inferFamilyName(filename) {
+  const words = cleanFontName(filename).split(' ');
+  const styleWords = new Set([
+    'hairline', 'thin', 'light', 'extralight', 'ultralight', 'book', 'regular', 'roman',
+    'medium', 'semibold', 'bold', 'extrabold', 'ultrabold', 'black', 'heavy', 'italic',
+    'oblique', 'condensed', 'display', 'smallcaps',
+  ]);
+  return words.filter((word, index) => index === 0 || !styleWords.has(word.toLowerCase())).join(' ').trim();
+}
+
 function classify(name) {
   const value = name.toLowerCase();
   if (/script|callig|signature|brush|aisha|allura|bickham|carattere|dancing|cursive/.test(value)) return 'Script';
@@ -99,7 +109,6 @@ export default function AdminFonts({ user, fonts }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [fontList, setFontList] = useState(fonts);
-  const [editForm, setEditForm] = useState({ displayName: '', classification: 'Display' });
   const [upload, setUpload] = useState({ file: null, image: null, familyName: '', classification: 'Display', style: 'Regular' });
   const [imageSource, setImageSource] = useState('upload');
   const [imageQuery, setImageQuery] = useState('');
@@ -110,6 +119,7 @@ export default function AdminFonts({ user, fonts }) {
   const [imageSearching, setImageSearching] = useState(false);
   const [dragTarget, setDragTarget] = useState('');
   const [listPage, setListPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(24);
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -117,23 +127,24 @@ export default function AdminFonts({ user, fonts }) {
       ? fontList.filter((font) => font.displayName.toLowerCase().includes(normalized) || font.classification.toLowerCase().includes(normalized))
       : fontList;
   }, [fontList, query]);
-  const rowsPerPage = 24;
   const pageCount = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
   const visible = filtered.slice((listPage - 1) * rowsPerPage, listPage * rowsPerPage);
 
   useEffect(() => {
     setListPage(1);
-  }, [query]);
+  }, [query, rowsPerPage]);
 
   useEffect(() => {
-    if (!upload.file) {
+    const objectUrl = upload.file ? URL.createObjectURL(upload.file) : '';
+    const previewUrl = objectUrl || editing?.previewUrl || '';
+    if (!previewUrl) {
       setPreviewFontFamily('serif');
       return;
     }
-    const objectUrl = URL.createObjectURL(upload.file);
     const familyName = `UploadPreview${Date.now()}`;
-    const format = upload.file.name.toLowerCase().endsWith('.otf') ? 'opentype' : 'truetype';
-    const face = new FontFace(familyName, `url("${objectUrl}") format("${format}")`);
+    const sourceName = upload.file?.name || editing?.files?.[0]?.fileName || '';
+    const format = sourceName.toLowerCase().endsWith('.otf') ? 'opentype' : 'truetype';
+    const face = new FontFace(familyName, `url("${previewUrl}") format("${format}")`);
     let active = true;
     face.load().then((loaded) => {
       document.fonts.add(loaded);
@@ -143,11 +154,11 @@ export default function AdminFonts({ user, fonts }) {
     });
     return () => {
       active = false;
-      URL.revokeObjectURL(objectUrl);
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [upload.file]);
+  }, [upload.file, editing]);
 
-  const candidateFamilyName = upload.familyName.trim() || (upload.file ? cleanFontName(upload.file.name) : '');
+  const candidateFamilyName = upload.familyName.trim() || (upload.file ? inferFamilyName(upload.file.name) : '');
   const duplicateFamily = fontList.find((font) => (
     familyId(font.displayName) === familyId(candidateFamilyName)
   ));
@@ -155,30 +166,30 @@ export default function AdminFonts({ user, fonts }) {
   const openEdit = (font) => {
     setNotice('');
     setEditing(font);
-    setEditForm({ displayName: font.displayName, classification: font.classification });
-  };
-
-  const saveEdit = async (event) => {
-    event.preventDefault();
-    setBusy(true);
-    const response = await fetch('/api/admin/fonts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'metadata', id: editing.id, ...editForm }),
+    setAdding(false);
+    setUpload({
+      file: null,
+      image: null,
+      familyName: font.displayName,
+      classification: font.classification,
+      style: font.files?.[0]?.style || 'Regular',
     });
-    const result = await response.json();
-    setBusy(false);
-    if (!response.ok) return setNotice(result.error || 'Unable to save changes.');
-    setFontList((current) => current.map((font) => font.id === editing.id ? { ...font, ...editForm } : font));
-    setEditing(null);
-    setNotice('Font details updated.');
+    setSelectedImagePreview(font.imageUrl || '');
+    setSelectedUnsplash(font.imageCredit ? {
+      photographer: font.imageCredit.photographer,
+      photographerUrl: font.imageCredit.photographerUrl,
+      sourceUrl: font.imageCredit.sourceUrl,
+      downloadLocation: font.imageCredit.downloadLocation,
+      image: font.imageUrl,
+      id: font.imageCredit.unsplashId,
+    } : null);
+    setImageSource(font.imageCredit ? 'unsplash' : 'upload');
   };
 
   const submitUpload = async (event) => {
     event.preventDefault();
-    if (!upload.file) return setNotice('Choose or drop a TTF or OTF font file.');
-    if (!upload.image && !selectedUnsplash) return setNotice('Choose, drop, or search for a showcase image.');
-    if (duplicateFamily) return setNotice(`${duplicateFamily.displayName} already exists. Open it in the collection to edit its styles and details.`);
+    if (!editing && !upload.file) return setNotice('Choose or drop a TTF or OTF font file.');
+    if (!editing && !duplicateFamily && !upload.image && !selectedUnsplash) return setNotice('Choose, drop, or search for a showcase image.');
     if (!upload.familyName.trim() && upload.file) setUpload((current) => ({ ...current, familyName: cleanFontName(upload.file.name) }));
     setBusy(true);
     const readFile = (file) => new Promise((resolve, reject) => {
@@ -187,15 +198,16 @@ export default function AdminFonts({ user, fonts }) {
       reader.onerror = reject;
       reader.readAsDataURL(file);
     });
-    const data = await readFile(upload.file);
+    const data = upload.file ? await readFile(upload.file) : '';
     const imageData = upload.image ? await readFile(upload.image) : '';
     const response = await fetch('/api/admin/fonts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        action: 'upload',
-        fileName: upload.file.name,
-        familyName: upload.familyName || cleanFontName(upload.file.name),
+        action: editing ? 'update' : 'upload',
+        id: editing?.id,
+        fileName: upload.file?.name || '',
+        familyName: candidateFamilyName || editing.displayName,
         classification: upload.classification,
         style: upload.style,
         data,
@@ -214,12 +226,14 @@ export default function AdminFonts({ user, fonts }) {
     setBusy(false);
     if (!response.ok) return setNotice(result.error || 'Unable to upload the font.');
     setFontList((current) => {
+      if (editing) return current.map((font) => font.id === editing.id ? result.font : font);
       const existing = current.find((font) => font.id === result.font.id);
       if (existing) return current.map((font) => font.id === result.font.id ? { ...font, files: [...font.files, result.font.file] } : font);
       return [result.font, ...current];
     });
     setAdding(false);
-    setNotice('Font uploaded to the collection.');
+    setEditing(null);
+    setNotice(editing ? 'Font family updated.' : 'Font uploaded to the collection.');
   };
 
   const searchImages = async (event) => {
@@ -301,41 +315,28 @@ export default function AdminFonts({ user, fonts }) {
         <div className="font-admin-pagination">
           <button type="button" disabled={listPage === 1} onClick={() => setListPage((page) => page - 1)}>Previous</button>
           <span>{listPage} / {pageCount}</span>
+          <div className="admin-page-size" aria-label="Rows per page">
+            {[24, 50, 100].map((size) => (
+              <button key={size} type="button" className={rowsPerPage === size ? 'active' : ''} onClick={() => setRowsPerPage(size)}>{size}</button>
+            ))}
+          </div>
           <button type="button" disabled={listPage === pageCount} onClick={() => setListPage((page) => page + 1)}>Next</button>
         </div>
       )}
 
-      {editing && (
-        <div className="admin-modal-backdrop" role="presentation" onMouseDown={() => !busy && setEditing(null)}>
-          <form className="admin-modal" onSubmit={saveEdit} onMouseDown={(event) => event.stopPropagation()}>
-            <button className="admin-modal-close" type="button" onClick={() => setEditing(null)}><FiX /></button>
-            <span>Edit font family</span>
-            <h2>{editing.displayName}</h2>
-            <label>Display name<input required value={editForm.displayName} onChange={(event) => setEditForm({ ...editForm, displayName: event.target.value })} /></label>
-            <CustomSelect
-              label="Classification"
-              value={editForm.classification}
-              options={['Display', 'Serif', 'Sans serif', 'Slab serif', 'Script', 'Handwritten', 'Monospace']}
-              onChange={(classification) => setEditForm({ ...editForm, classification })}
-            />
-            <button className="admin-primary-action" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
-          </form>
-        </div>
-      )}
-
-      {adding && (
-        <div className="font-drawer-backdrop" role="presentation" onMouseDown={() => !busy && setAdding(false)}>
+      {(adding || editing) && (
+        <div className="font-drawer-backdrop" role="presentation" onMouseDown={() => !busy && (editing ? setEditing(null) : setAdding(false))}>
           <form className="font-drawer" onSubmit={submitUpload} onMouseDown={(event) => event.stopPropagation()}>
             <header className="font-drawer-header">
-              <div><span>Add to collection</span><h2>Upload a font</h2></div>
-              <button className="admin-modal-close" type="button" onClick={() => setAdding(false)}><FiX /></button>
+              <div><span>{editing ? 'Edit font family' : 'Add to collection'}</span><h2>{editing ? editing.displayName : 'Upload a font'}</h2></div>
+              <button className="admin-modal-close" type="button" onClick={() => { setAdding(false); setEditing(null); }}><FiX /></button>
             </header>
             <div className="font-drawer-body">
               <section className="font-drawer-details">
-                <span>Font file</span>
-                <label className={`font-upload-zone ${dragTarget === 'font' ? 'dragging' : ''}`} onDragEnter={() => setDragTarget('font')} onDragOver={(event) => event.preventDefault()} onDragLeave={() => setDragTarget('')} onDrop={(event) => dropFile('font', event)}><FiUpload /><strong>{dragTarget === 'font' ? 'Drop font file here' : 'Choose or drag TTF / OTF file'}</strong><small>{upload.file ? upload.file.name : 'Up to 10 MB'}</small><input type="file" accept=".ttf,.otf" onChange={(event) => setUpload({ ...upload, file: event.target.files?.[0] || null })} /></label>
+                <span>{editing ? 'Add another style file' : 'Font file'}</span>
+                <label className={`font-upload-zone ${dragTarget === 'font' ? 'dragging' : ''}`} onDragEnter={() => setDragTarget('font')} onDragOver={(event) => event.preventDefault()} onDragLeave={() => setDragTarget('')} onDrop={(event) => dropFile('font', event)}><FiUpload /><strong>{dragTarget === 'font' ? 'Drop font file here' : editing ? 'Optionally add TTF / OTF style' : 'Choose or drag TTF / OTF file'}</strong><small>{upload.file ? upload.file.name : editing ? `${editing.files.length} existing styles` : 'Up to 10 MB'}</small><input type="file" accept=".ttf,.otf" onChange={(event) => setUpload({ ...upload, file: event.target.files?.[0] || null })} /></label>
                 <label>Family name<input value={upload.familyName} onChange={(event) => setUpload({ ...upload, familyName: event.target.value })} placeholder="Optional — inferred from file name" /></label>
-                {duplicateFamily && <div className="duplicate-font-warning"><strong>{duplicateFamily.displayName} already exists.</strong><span>Open the existing family to edit its details instead of creating a duplicate.</span></div>}
+                {!editing && duplicateFamily && <div className="duplicate-font-notice"><strong>{duplicateFamily.displayName} family found.</strong><span>This file will be added as a new style to the existing family. It will be rejected if the same file already exists.</span></div>}
                 <div className="admin-form-row">
                   <CustomSelect
                     label="Style"
@@ -389,7 +390,7 @@ export default function AdminFonts({ user, fonts }) {
                     </div>
                   </div>
                 )}
-                {(upload.file || upload.image || selectedUnsplash) && (
+                {(upload.file || upload.image || selectedUnsplash || (editing && selectedImagePreview)) && (
                   <div
                     className="upload-live-preview"
                     style={{
@@ -407,7 +408,7 @@ export default function AdminFonts({ user, fonts }) {
             </div>
             <footer className="font-drawer-footer">
               <p>Font files and images are stored in Firebase. Public previews update after a successful upload.</p>
-              <button className="admin-primary-action" disabled={busy || Boolean(duplicateFamily)}>{busy ? 'Uploading…' : duplicateFamily ? 'Font already exists' : 'Add font to collection'}</button>
+              <button className="admin-primary-action" disabled={busy}>{busy ? 'Saving…' : editing ? 'Save font changes' : duplicateFamily ? `Add style to ${duplicateFamily.displayName}` : 'Add font to collection'}</button>
             </footer>
           </form>
         </div>
@@ -433,6 +434,8 @@ export async function getServerSideProps({ req, res }) {
         classification: data.classification || 'Display',
         files: data.files || [],
         previewUrl: data.files?.[0]?.path ? `/api/admin/font-file?path=${encodeURIComponent(data.files[0].path)}` : '',
+        imageUrl: data.image?.url || (data.image?.path ? `/api/admin/font-file?path=${encodeURIComponent(data.image.path)}` : ''),
+        imageCredit: data.image?.credit || null,
         source: 'firebase',
       };
     });

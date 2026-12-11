@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { SiteFooter, SiteHeader } from '../components/SiteLayout';
 import { catalogAssetUrl } from '../lib/catalog-url';
 
-const PAGE_SIZE = 10;
 const DAILY_THEMES = [
   { name: 'Final whistle', category: 'Sports', kicker: 'Made for the big moment', copy: 'Bring the noise.', className: 'daily-sports' },
   { name: 'After dark', category: 'Music', kicker: 'Turn the volume up', copy: 'Find your frequency.', className: 'daily-music' },
@@ -287,6 +286,7 @@ export function FontSite({ fonts, view = 'home' }) {
   const [classification, setClassification] = useState('');
   const [weight, setWeight] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(12);
   const [selected, setSelected] = useState(fonts[0]);
   const [selectedVariant, setSelectedVariant] = useState(0);
   const [loadedFamily, setLoadedFamily] = useState('serif');
@@ -309,8 +309,8 @@ export function FontSite({ fonts, view = 'home' }) {
       && (!weight || weightsFor(font).includes(weight))
     ));
   }, [fonts, query, classification, weight]);
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
   const activeVariant = selected.variants[selectedVariant] || selected.variants[0];
   const fontOfDay = fonts[dailyIndex % Math.min(fonts.length, 365)];
   const dailyVariant = fontOfDay.variants[0];
@@ -346,7 +346,7 @@ export function FontSite({ fonts, view = 'home' }) {
 
   useEffect(() => {
     setPage(1);
-  }, [query, classification, weight]);
+  }, [query, classification, weight, pageSize]);
 
   useEffect(() => {
     if (view === 'playground') {
@@ -535,7 +535,16 @@ export function FontSite({ fonts, view = 'home' }) {
           {!!filtered.length && (
             <div className="pagination">
               <button type="button" disabled={page === 1} onClick={() => changePage(page - 1)}>← Previous</button>
-              <span>Page <strong>{page}</strong> of {pageCount}</span>
+              <div className="flex flex-col items-center justify-center-safe">
+                <div className="page-size-picker" aria-label="Fonts per page">
+                  <span>Show</span>
+                  {[12, 24, 48, 96].map((size) => (
+                    <button key={size} type="button" className={pageSize === size ? 'active' : ''} onClick={() => setPageSize(size)}>{size}</button>
+                  ))}
+                </div>
+                <span className="mt-2">Page <strong>{page}</strong> of {pageCount}</span>
+              </div>
+              
               <button type="button" disabled={page === pageCount} onClick={() => changePage(page + 1)}>Next →</button>
             </div>
           )}

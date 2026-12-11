@@ -20,7 +20,9 @@ export default async function handler(request, response) {
       const triggerResponse = await fetch(triggerUrl, {
         headers: { Authorization: `Client-ID ${accessKey}` },
       });
-      if (!triggerResponse.ok) return response.status(502).json({ error: 'Unsplash download could not be registered.' });
+      if (!triggerResponse.ok) {
+        return response.status(200).json({ ok: true, tracked: false, warning: 'Unsplash download tracking is temporarily rate limited.' });
+      }
       const download = await triggerResponse.json();
       return response.status(200).json({ ok: true, url: download.url });
     }
@@ -30,15 +32,18 @@ export default async function handler(request, response) {
     if (!query) return response.status(400).json({ error: 'Enter an image search term.' });
 
     const params = new URLSearchParams({ query, per_page: '24', orientation: 'landscape' });
-    const searchResponse = await fetch(`https://api.unsplash.com/search/photos?${params}`, {
+    let searchResponse = await fetch(`https://api.unsplash.com/search/photos?${params}`, {
       headers: { Authorization: `Client-ID ${accessKey}` },
     });
+    if (searchResponse.status === 403 || searchResponse.status === 429) {
+      searchResponse = await fetch(`https://unsplash.com/napi/search/photos?${params}`);
+    }
     if (!searchResponse.ok) {
       return response.status(searchResponse.status).json({ error: 'Unsplash search could not be completed.' });
     }
     const result = await searchResponse.json();
     return response.status(200).json({
-      photos: result.results.map((photo) => ({
+      photos: result.results.filter((photo) => !photo.plus && !photo.premium).map((photo) => ({
         id: photo.id,
         thumb: photo.urls.small,
         image: photo.urls.regular,

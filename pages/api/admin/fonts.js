@@ -13,6 +13,22 @@ function safeFileName(filename) {
   return filename.replace(/[^a-z0-9._ -]/gi, '').replace(/\s+/g, '-');
 }
 
+function inferFamilyName(filename) {
+  const words = filename
+    .replace(/\.(ttf|otf)$/i, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ');
+  const styleWords = new Set([
+    'hairline', 'thin', 'light', 'extralight', 'ultralight', 'book', 'regular', 'roman',
+    'medium', 'semibold', 'bold', 'extrabold', 'ultrabold', 'black', 'heavy', 'italic',
+    'oblique', 'condensed', 'display', 'smallcaps',
+  ]);
+  return words.filter((word, index) => index === 0 || !styleWords.has(word.toLowerCase())).join(' ');
+}
+
 export default async function handler(request, response) {
   if (request.method !== 'POST') {
     response.setHeader('Allow', ['POST']);
@@ -39,6 +55,90 @@ export default async function handler(request, response) {
       return response.status(200).json({ ok: true });
     }
 
+    if (action === 'update') {
+      const id = String(request.body.id || '');
+      const displayName = String(request.body.familyName || '').trim();
+      const classification = String(request.body.classification || 'Display');
+      if (!id || !displayName) return response.status(400).json({ error: 'Font family information is required.' });
+
+      const reference = firebaseAdminDb.collection('fonts').doc(id);
+      const snapshot = await reference.get();
+      if (!snapshot.exists) return response.status(404).json({ error: 'Font family not found.' });
+      const allFonts = await firebaseAdminDb.collection('fonts').get();
+      const normalizedName = displayName.toLowerCase().replace(/[^a-z0-9]+/g, '');
+      const duplicate = allFonts.docs.find((document) => (
+        document.id !== id
+        && String(document.data().displayName || '').toLowerCase().replace(/[^a-z0-9]+/g, '') === normalizedName
+      ));
+      if (duplicate) return response.status(409).json({ error: `${displayName} already exists in the collection.` });
+
+      const current = snapshot.data();
+      const files = [...(current.files || [])];
+      const originalName = safeFileName(String(request.body.fileName || ''));
+      const fontData = String(request.body.data || '');
+      if (originalName) {
+        if (!/\.(ttf|otf)$/i.test(originalName)) return response.status(400).json({ error: 'Only TTF and OTF files are supported.' });
+        const bytes = Buffer.from(fontData, 'base64');
+        if (!bytes.length || bytes.length > 10 * 1024 * 1024) return response.status(400).json({ error: 'The font must be smaller than 10 MB.' });
+        if (files.some((file) => file.fileName.toLowerCase() === originalName.toLowerCase())) {
+          return response.status(409).json({ error: 'That font file already exists in this family.' });
+        }
+        const fontPath = `fonts/${id}/${Date.now()}-${originalName}`;
+        await firebaseAdminBucket.file(fontPath).save(bytes, {
+          contentType: originalName.toLowerCase().endsWith('.otf') ? 'font/otf' : 'font/ttf',
+          resumable: false,
+          metadata: { cacheControl: 'public,max-age=31536000,immutable' },
+        });
+        files.push({ fileName: originalName, style: String(request.body.style || 'Regular'), path: fontPath });
+      }
+
+      let image = current.image || {};
+      const externalImageUrl = String(request.body.externalImageUrl || '');
+      const imageName = safeFileName(String(request.body.imageName || ''));
+      const imageData = Buffer.from(String(request.body.imageData || ''), 'base64');
+      if (externalImageUrl) {
+        const parsed = new URL(externalImageUrl);
+        if (parsed.hostname !== 'images.unsplash.com') return response.status(400).json({ error: 'The external image must be hosted by Unsplash.' });
+        if (image.path) await firebaseAdminBucket.file(image.path).delete({ ignoreNotFound: true });
+        image = { path: '', url: externalImageUrl, source: 'unsplash', credit: request.body.imageCredit || null };
+      } else if (imageName && imageData.length) {
+        if (!/\.(jpg|jpeg|png|webp)$/i.test(imageName) || imageData.length > 8 * 1024 * 1024) {
+          return response.status(400).json({ error: 'The replacement image must be smaller than 8 MB.' });
+        }
+        const imageExtension = imageName.split('.').pop().toLowerCase();
+        const imagePath = `font-images/${id}-${Date.now()}.${imageExtension}`;
+        await firebaseAdminBucket.file(imagePath).save(imageData, {
+          contentType: imageExtension === 'png' ? 'image/png' : imageExtension === 'webp' ? 'image/webp' : 'image/jpeg',
+          resumable: false,
+          metadata: { cacheControl: 'public,max-age=31536000,immutable' },
+        });
+        if (image.path) await firebaseAdminBucket.file(image.path).delete({ ignoreNotFound: true });
+        image = { path: imagePath, url: '', source: 'upload', credit: null };
+      }
+
+      await reference.set({
+        displayName,
+        classification,
+        files,
+        image,
+        updatedAt: new Date(),
+        updatedBy: user.uid,
+      }, { merge: true });
+      return response.status(200).json({
+        ok: true,
+        font: {
+          id,
+          displayName,
+          classification,
+          files,
+          previewUrl: files[0]?.path ? `/api/admin/font-file?path=${encodeURIComponent(files[0].path)}` : '',
+          imageUrl: image.url || (image.path ? `/api/admin/font-file?path=${encodeURIComponent(image.path)}` : ''),
+          imageCredit: image.credit || null,
+          source: 'firebase',
+        },
+      });
+    }
+
     if (action === 'upload') {
       const originalName = safeFileName(String(request.body.fileName || ''));
       if (!/\.(ttf|otf)$/i.test(originalName)) return response.status(400).json({ error: 'Only TTF and OTF files are supported.' });
@@ -47,21 +147,23 @@ export default async function handler(request, response) {
       const imageName = safeFileName(String(request.body.imageName || ''));
       const imageBytes = Buffer.from(String(request.body.imageData || ''), 'base64');
       const externalImageUrl = String(request.body.externalImageUrl || '');
-      if (!externalImageUrl && (!/\.(jpg|jpeg|png|webp)$/i.test(imageName) || !imageBytes.length || imageBytes.length > 8 * 1024 * 1024)) {
+      const familyName = String(request.body.familyName || '').trim() || inferFamilyName(originalName);
+      const id = familyName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const reference = firebaseAdminDb.collection('fonts').doc(id);
+      const snapshot = await reference.get();
+      if (snapshot.exists && (snapshot.data().files || []).some((file) => file.fileName.toLowerCase() === originalName.toLowerCase())) {
+        return response.status(409).json({ error: `${originalName} already exists in ${snapshot.data().displayName || familyName}.` });
+      }
+      const hasReplacementImage = Boolean(externalImageUrl || imageName || imageBytes.length);
+      if ((hasReplacementImage && !externalImageUrl && (!/\.(jpg|jpeg|png|webp)$/i.test(imageName) || !imageBytes.length || imageBytes.length > 8 * 1024 * 1024))
+        || (!snapshot.exists && !hasReplacementImage)) {
         return response.status(400).json({ error: 'A showcase JPG, PNG, or WebP image smaller than 8 MB is required.' });
       }
       if (externalImageUrl && new URL(externalImageUrl).hostname !== 'images.unsplash.com') {
         return response.status(400).json({ error: 'The external image must be hosted by Unsplash.' });
       }
-      const familyName = String(request.body.familyName || '').trim() || originalName.replace(/\.(ttf|otf)$/i, '');
       const classification = String(request.body.classification || 'Display');
       const style = String(request.body.style || 'Regular');
-      const id = familyName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      const reference = firebaseAdminDb.collection('fonts').doc(id);
-      const snapshot = await reference.get();
-      if (snapshot.exists) {
-        return response.status(409).json({ error: `${snapshot.data().displayName || familyName} already exists in the collection.` });
-      }
       const path = `fonts/${Date.now()}-${originalName}`;
       const imageExtension = imageName.split('.').pop().toLowerCase();
       const imagePath = `font-images/${id}-${Date.now()}.${imageExtension || 'jpg'}`;
@@ -71,7 +173,7 @@ export default async function handler(request, response) {
         resumable: false,
         metadata: { cacheControl: 'public,max-age=31536000,immutable' },
       });
-      if (!externalImageUrl) {
+      if (!externalImageUrl && imageName && imageBytes.length) {
         await firebaseAdminBucket.file(imagePath).save(imageBytes, {
           contentType: imageExtension === 'png' ? 'image/png' : imageExtension === 'webp' ? 'image/webp' : 'image/jpeg',
           resumable: false,
@@ -86,12 +188,12 @@ export default async function handler(request, response) {
         classification,
         files,
         order: snapshot.exists ? snapshot.data().order ?? 0 : -Date.now(),
-        image: {
+        ...(snapshot.exists && !imageName && !externalImageUrl ? {} : { image: {
           path: externalImageUrl ? '' : imagePath,
           url: externalImageUrl || '',
           source: externalImageUrl ? 'unsplash' : 'upload',
           credit: request.body.imageCredit || null,
-        },
+        } }),
         source: 'firebase',
         updatedAt: new Date(),
         updatedBy: user.uid,

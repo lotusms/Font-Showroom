@@ -206,6 +206,7 @@ export default function AdminFonts({ user, fonts }) {
           photographer: selectedUnsplash.photographer,
           photographerUrl: selectedUnsplash.photographerUrl,
           sourceUrl: selectedUnsplash.sourceUrl,
+          downloadLocation: selectedUnsplash.downloadLocation,
         } : null,
       }),
     });

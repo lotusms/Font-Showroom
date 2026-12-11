@@ -112,10 +112,11 @@ h1 em, h2 em { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400
 .daily-font-copy p { margin: 28px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: .12em; }
 .daily-font-cta { position: absolute; right: 32px; bottom: 30px; padding: 14px 17px; background: var(--acid); color: var(--ink); display: flex; gap: 38px; align-items: center; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
 .daily-font-cta span { font-size: 18px; }
-.daily-image-credit, .font-image-credit { position: absolute; z-index: 3; font-size: 8px; }
+.daily-image-credit { position: absolute; z-index: 3; font-size: 8px; }
 .daily-image-credit { left: 32px; bottom: 30px; margin: 0; color: rgba(255,255,255,.8); }
-.font-image-credit { left: 30px; bottom: 49px; color: rgba(255,255,255,.72); }
-.daily-image-credit a, .font-image-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.daily-image-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.card-credit-inline { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none; letter-spacing: 0; }
+.card-credit-inline a { color: rgba(255,255,255,.9); text-decoration: underline; text-underline-offset: 2px; }
 .daily-sports::after, .daily-music::after, .daily-cinema::after, .daily-travel::after, .daily-wedding::after, .daily-people::after, .daily-nightlife::after {
   content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none; mix-blend-mode: screen; opacity: .35;
 }

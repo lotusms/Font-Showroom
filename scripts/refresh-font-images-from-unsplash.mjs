@@ -12,11 +12,15 @@ for (const line of env.split(/\r?\n/)) {
   }
 }
 
-const accessKey = process.env.UNSPLASH_ACCESS_KEY;
-if (!accessKey) throw new Error('Set UNSPLASH_ACCESS_KEY in .env-local or the environment.');
-
 const themes = {
-  nature: 'mountain forest coast landscape nature',
+  nature: [
+    'mountain lake', 'forest path', 'ocean cliffs', 'desert dunes', 'waterfall river',
+    'fog landscape', 'snow mountains', 'wildflower meadow', 'tropical forest', 'rocky coast',
+    'green valley', 'autumn forest', 'winter trees', 'storm clouds', 'sunset sky',
+    'sunrise field', 'misty lake', 'canyon landscape', 'volcanic landscape', 'grassland wildlife',
+    'pine forest', 'rain forest', 'rolling hills', 'river valley', 'beach landscape',
+    'windy coast', 'moon landscape', 'ice glacier', 'garden flowers', 'national park',
+  ],
   sports: 'sports stadium athletic',
   music: 'music concert stage',
   cinema: 'cinema theater film',
@@ -32,17 +36,15 @@ const themes = {
 
 const pools = {};
 for (const [theme, query] of Object.entries(themes)) {
-  const response = await fetch(`https://api.unsplash.com/search/photos?${new URLSearchParams({ query, per_page: theme === 'nature' ? '12' : '8', orientation: 'landscape' })}`, {
-    headers: { Authorization: `Client-ID ${accessKey}` },
-  });
-  if (!response.ok) throw new Error(`Unsplash search failed for "${theme}" (${response.status})`);
-  const result = await response.json();
-  pools[theme] = result.results.filter((photo) => photo.urls?.regular).slice(0, theme === 'nature' ? 5 : 2);
-  for (const photo of pools[theme]) {
-    await fetch(photo.links.download_location, {
-      headers: { Authorization: `Client-ID ${accessKey}` },
-    });
+  pools[theme] = [];
+  const queries = Array.isArray(query) ? query : [query];
+  for (const searchQuery of queries) {
+    const response = await fetch(`https://unsplash.com/napi/search/photos?${new URLSearchParams({ query: searchQuery, page: '1', per_page: '30', orientation: 'landscape' })}`);
+    if (!response.ok) throw new Error(`Unsplash search failed for "${theme}" query "${searchQuery}" (${response.status})`);
+    const result = await response.json();
+    pools[theme].push(...result.results.filter((photo) => photo.urls?.regular && !photo.plus && !photo.premium));
   }
+  pools[theme] = [...new Map(pools[theme].map((photo) => [photo.id, photo])).values()];
 }
 
 function themeFor(name) {
@@ -69,14 +71,25 @@ function hashText(value) {
 
 const { firebaseAdminDb } = await import('../lib/firebase-admin.js');
 const snapshot = await firebaseAdminDb.collection('fonts').get();
+const usedPhotos = new Set();
+const allPhotos = Object.values(pools).flat();
+console.log('Available photos', JSON.stringify(Object.fromEntries(Object.entries(pools).map(([key, value]) => [key, value.length]))), 'unique', new Set(allPhotos.map((photo) => photo.id)).size);
 let batch = firebaseAdminDb.batch();
 let batchCount = 0;
 for (const document of snapshot.docs) {
   const data = document.data();
   const theme = themeFor(data.displayName || document.id);
-  const pool = pools[theme] || pools.nature;
+  const preferredPool = pools[theme] || pools.nature;
   const seed = hashText(document.id);
-  const photo = pool[seed % pool.length];
+  const orderedPool = [
+    ...preferredPool.slice(seed % preferredPool.length),
+    ...preferredPool.slice(0, seed % preferredPool.length),
+    ...pools.nature,
+    ...allPhotos,
+  ];
+  const photo = orderedPool.find((item) => !usedPhotos.has(item.id));
+  if (!photo) throw new Error('Not enough unique Unsplash photos for the current catalog.');
+  usedPhotos.add(photo.id);
   const image = new URL(photo.urls.regular);
   image.searchParams.set('auto', 'format');
   image.searchParams.set('fit', 'crop');
@@ -97,6 +110,7 @@ for (const document of snapshot.docs) {
       photographerUrl: photo.user.links.html,
       sourceUrl: photo.links.html,
       unsplashId: photo.id,
+      downloadLocation: photo.links.download_location,
     },
     updatedAt: new Date(),
   });
@@ -110,5 +124,6 @@ for (const document of snapshot.docs) {
 if (batchCount) await batch.commit();
 console.log(JSON.stringify({
   fontsUpdated: snapshot.size,
+  uniquePhotos: usedPhotos.size,
   sourcePhotos: Object.fromEntries(Object.entries(pools).map(([theme, items]) => [theme, items.length])),
 }));

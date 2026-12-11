@@ -172,6 +172,20 @@ function FontSample({ font, onSelect, selected }) {
   }, [font]);
 
   useEffect(() => {
+    const downloadLocation = font.imageCredit?.downloadLocation;
+    if (!downloadLocation || typeof window === 'undefined') return;
+    const key = `unsplash-download-${font.imageCredit.unsplashId || downloadLocation}`;
+    if (window.localStorage.getItem(key)) return;
+    fetch('/api/catalog/unsplash-download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ downloadLocation }),
+    }).then((response) => {
+      if (response.ok || response.status === 204) window.localStorage.setItem(key, '1');
+    }).catch(() => {});
+  }, [font.imageCredit]);
+
+  useEffect(() => {
     if (previewRef.current) previewRef.current.textContent = font.name;
     return () => window.clearTimeout(resetTimer.current);
   }, [font.name]);
@@ -247,14 +261,13 @@ function FontSample({ font, onSelect, selected }) {
         </div>
       </div>
       <div className="card-footer">
-        <span>Font showcase / {String(font.index + 1).padStart(3, '0')}</span>
+        {font.imageCredit ? (
+          <span className="card-credit-inline">
+            Photo by <a href={referralUrl(font.imageCredit.photographerUrl)} target="_blank" rel="noreferrer">{font.imageCredit.photographer}</a> on <a href={referralUrl('https://unsplash.com/')} target="_blank" rel="noreferrer">Unsplash</a>
+          </span>
+        ) : <span />}
         <span>{font.extension.toUpperCase()} <span aria-hidden="true">↗</span></span>
       </div>
-      {font.imageCredit && (
-        <div className="font-image-credit" onClick={(event) => event.stopPropagation()}>
-          Photo by <a href={referralUrl(font.imageCredit.photographerUrl)} target="_blank" rel="noreferrer">{font.imageCredit.photographer}</a> on <a href={referralUrl('https://unsplash.com/')} target="_blank" rel="noreferrer">Unsplash</a>
-        </div>
-      )}
     </article>
   );
 }

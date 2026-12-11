@@ -27,7 +27,14 @@ const WEIGHTS = [
   { label: 'Regular', icon: 'A', className: 'weight-regular' },
   { label: 'Thick', icon: 'A', className: 'weight-thick' },
 ];
-const imageFor = (font) => catalogAssetUrl(font.imagePath);
+const imageFor = (font) => font.imageUrl || catalogAssetUrl(font.imagePath);
+const referralUrl = (url) => {
+  if (!url) return 'https://unsplash.com/?utm_source=font_showroom&utm_medium=referral';
+  const parsed = new URL(url);
+  parsed.searchParams.set('utm_source', 'font_showroom');
+  parsed.searchParams.set('utm_medium', 'referral');
+  return parsed.toString();
+};
 
 function classifyFont(name) {
   const value = name.toLowerCase();
@@ -243,6 +250,11 @@ function FontSample({ font, onSelect, selected }) {
         <span>Font showcase / {String(font.index + 1).padStart(3, '0')}</span>
         <span>{font.extension.toUpperCase()} <span aria-hidden="true">↗</span></span>
       </div>
+      {font.imageCredit && (
+        <div className="font-image-credit" onClick={(event) => event.stopPropagation()}>
+          Photo by <a href={referralUrl(font.imageCredit.photographerUrl)} target="_blank" rel="noreferrer">{font.imageCredit.photographer}</a> on <a href={referralUrl('https://unsplash.com/')} target="_blank" rel="noreferrer">Unsplash</a>
+        </div>
+      )}
     </article>
   );
 }
@@ -413,6 +425,7 @@ export function FontSite({ fonts, view = 'home' }) {
             <p>{fontOfDay.name} · {dailyVariant.style}</p>
           </div>
           <a href={`/playground?font=${encodeURIComponent(fontOfDay.name)}`} className="daily-font-cta">Test {fontOfDay.name} <span>↗</span></a>
+          {fontOfDay.imageCredit && <p className="daily-image-credit">Photo by <a href={referralUrl(fontOfDay.imageCredit.photographerUrl)} target="_blank" rel="noreferrer">{fontOfDay.imageCredit.photographer}</a> on <a href={referralUrl('https://unsplash.com/')} target="_blank" rel="noreferrer">Unsplash</a></p>}
         </section>}
 
         {view === 'collection' && <section className="collection section-shell" id="collection">

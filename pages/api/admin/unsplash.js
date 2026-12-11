@@ -1,0 +1,56 @@
+import { getSessionUser } from '../../../lib/user-session';
+
+export default async function handler(request, response) {
+  if (request.method !== 'GET') {
+    response.setHeader('Allow', ['GET']);
+    return response.status(405).json({ error: 'Method not allowed' });
+  }
+
+  try {
+    const user = await getSessionUser(request);
+    if (!user) return response.status(401).json({ error: 'Sign in to search images.' });
+    if (user.role !== 'admin') return response.status(403).json({ error: 'Administrator access is required.' });
+
+    const accessKey = process.env.UNSPLASH_ACCESS_KEY;
+    if (request.query.trigger) {
+      const triggerUrl = new URL(String(request.query.trigger));
+      if (triggerUrl.hostname !== 'api.unsplash.com' || !accessKey) {
+        return response.status(400).json({ error: 'Invalid Unsplash download trigger.' });
+      }
+      const triggerResponse = await fetch(triggerUrl, {
+        headers: { Authorization: `Client-ID ${accessKey}` },
+      });
+      if (!triggerResponse.ok) return response.status(502).json({ error: 'Unsplash download could not be registered.' });
+      const download = await triggerResponse.json();
+      return response.status(200).json({ ok: true, url: download.url });
+    }
+
+    if (!accessKey) return response.status(503).json({ error: 'Add UNSPLASH_ACCESS_KEY to connect image search.' });
+    const query = String(request.query.q || '').trim();
+    if (!query) return response.status(400).json({ error: 'Enter an image search term.' });
+
+    const params = new URLSearchParams({ query, per_page: '24', orientation: 'landscape' });
+    const searchResponse = await fetch(`https://api.unsplash.com/search/photos?${params}`, {
+      headers: { Authorization: `Client-ID ${accessKey}` },
+    });
+    if (!searchResponse.ok) {
+      return response.status(searchResponse.status).json({ error: 'Unsplash search could not be completed.' });
+    }
+    const result = await searchResponse.json();
+    return response.status(200).json({
+      photos: result.results.map((photo) => ({
+        id: photo.id,
+        thumb: photo.urls.small,
+        image: photo.urls.regular,
+        download: photo.urls.raw,
+        downloadLocation: photo.links.download_location,
+        alt: photo.alt_description || photo.description || query,
+        photographer: photo.user.name,
+        photographerUrl: photo.user.links.html,
+        sourceUrl: photo.links.html,
+      })),
+    });
+  } catch (error) {
+    return response.status(500).json({ error: 'Image search is unavailable.' });
+  }
+}

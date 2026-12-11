@@ -4,7 +4,7 @@ import { getSessionUser } from '../../../lib/user-session';
 export const config = {
   api: {
     bodyParser: {
-      sizeLimit: '14mb',
+      sizeLimit: '26mb',
     },
   },
 };
@@ -46,8 +46,12 @@ export default async function handler(request, response) {
       if (!bytes.length || bytes.length > 10 * 1024 * 1024) return response.status(400).json({ error: 'The font must be smaller than 10 MB.' });
       const imageName = safeFileName(String(request.body.imageName || ''));
       const imageBytes = Buffer.from(String(request.body.imageData || ''), 'base64');
-      if (!/\.(jpg|jpeg|png|webp)$/i.test(imageName) || !imageBytes.length || imageBytes.length > 8 * 1024 * 1024) {
+      const externalImageUrl = String(request.body.externalImageUrl || '');
+      if (!externalImageUrl && (!/\.(jpg|jpeg|png|webp)$/i.test(imageName) || !imageBytes.length || imageBytes.length > 8 * 1024 * 1024)) {
         return response.status(400).json({ error: 'A showcase JPG, PNG, or WebP image smaller than 8 MB is required.' });
+      }
+      if (externalImageUrl && new URL(externalImageUrl).hostname !== 'images.unsplash.com') {
+        return response.status(400).json({ error: 'The external image must be hosted by Unsplash.' });
       }
       const familyName = String(request.body.familyName || '').trim() || originalName.replace(/\.(ttf|otf)$/i, '');
       const classification = String(request.body.classification || 'Display');
@@ -55,18 +59,20 @@ export default async function handler(request, response) {
       const id = familyName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       const path = `fonts/${Date.now()}-${originalName}`;
       const imageExtension = imageName.split('.').pop().toLowerCase();
-      const imagePath = `font-images/${id}-${Date.now()}.${imageExtension}`;
+      const imagePath = `font-images/${id}-${Date.now()}.${imageExtension || 'jpg'}`;
 
       await firebaseAdminBucket.file(path).save(bytes, {
         contentType: originalName.toLowerCase().endsWith('.otf') ? 'font/otf' : 'font/ttf',
         resumable: false,
         metadata: { cacheControl: 'public,max-age=31536000,immutable' },
       });
-      await firebaseAdminBucket.file(imagePath).save(imageBytes, {
-        contentType: imageExtension === 'png' ? 'image/png' : imageExtension === 'webp' ? 'image/webp' : 'image/jpeg',
-        resumable: false,
-        metadata: { cacheControl: 'public,max-age=31536000,immutable' },
-      });
+      if (!externalImageUrl) {
+        await firebaseAdminBucket.file(imagePath).save(imageBytes, {
+          contentType: imageExtension === 'png' ? 'image/png' : imageExtension === 'webp' ? 'image/webp' : 'image/jpeg',
+          resumable: false,
+          metadata: { cacheControl: 'public,max-age=31536000,immutable' },
+        });
+      }
 
       const reference = firebaseAdminDb.collection('fonts').doc(id);
       const snapshot = await reference.get();
@@ -77,7 +83,12 @@ export default async function handler(request, response) {
         classification,
         files,
         order: snapshot.exists ? snapshot.data().order || 100000 : 100000 + Date.now(),
-        image: { path: imagePath },
+        image: {
+          path: externalImageUrl ? '' : imagePath,
+          url: externalImageUrl || '',
+          source: externalImageUrl ? 'unsplash' : 'upload',
+          credit: request.body.imageCredit || null,
+        },
         source: 'firebase',
         updatedAt: new Date(),
         updatedBy: user.uid,

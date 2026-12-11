@@ -64,6 +64,12 @@ export default function AdminFonts({ user, fonts }) {
   const [fontList, setFontList] = useState(fonts);
   const [editForm, setEditForm] = useState({ displayName: '', classification: 'Display' });
   const [upload, setUpload] = useState({ file: null, image: null, familyName: '', classification: 'Display', style: 'Regular' });
+  const [imageSource, setImageSource] = useState('upload');
+  const [imageQuery, setImageQuery] = useState('');
+  const [unsplashResults, setUnsplashResults] = useState([]);
+  const [selectedUnsplash, setSelectedUnsplash] = useState(null);
+  const [selectedImagePreview, setSelectedImagePreview] = useState('');
+  const [imageSearching, setImageSearching] = useState(false);
   const [listPage, setListPage] = useState(1);
 
   const filtered = useMemo(() => {
@@ -106,14 +112,15 @@ export default function AdminFonts({ user, fonts }) {
     event.preventDefault();
     if (!upload.file) return setNotice('Choose a TTF or OTF font file.');
     setBusy(true);
-    if (!upload.image) return setNotice('Choose a showcase image for the font.');
+    if (!upload.image && !selectedUnsplash) return setNotice('Choose a showcase image for the font.');
     const readFile = (file) => new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result).split(',')[1]);
       reader.onerror = reject;
       reader.readAsDataURL(file);
     });
-    const [data, imageData] = await Promise.all([readFile(upload.file), readFile(upload.image)]);
+    const data = await readFile(upload.file);
+    const imageData = upload.image ? await readFile(upload.image) : '';
     const response = await fetch('/api/admin/fonts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -124,8 +131,14 @@ export default function AdminFonts({ user, fonts }) {
         classification: upload.classification,
         style: upload.style,
         data,
-        imageName: upload.image.name,
+        imageName: upload.image?.name || '',
         imageData,
+        externalImageUrl: selectedUnsplash?.image || '',
+        imageCredit: selectedUnsplash ? {
+          photographer: selectedUnsplash.photographer,
+          photographerUrl: selectedUnsplash.photographerUrl,
+          sourceUrl: selectedUnsplash.sourceUrl,
+        } : null,
       }),
     });
     const result = await response.json();
@@ -138,6 +151,28 @@ export default function AdminFonts({ user, fonts }) {
     });
     setAdding(false);
     setNotice('Font uploaded to the collection.');
+  };
+
+  const searchImages = async (event) => {
+    event.preventDefault();
+    setImageSearching(true);
+    setNotice('');
+    const response = await fetch(`/api/admin/unsplash?q=${encodeURIComponent(imageQuery)}`);
+    const result = await response.json();
+    setImageSearching(false);
+    if (!response.ok) return setNotice(result.error || 'Image search failed.');
+    setUnsplashResults(result.photos || []);
+  };
+
+  const selectUnsplashImage = async (photo) => {
+    setImageSearching(true);
+    const response = await fetch(`/api/admin/unsplash?trigger=${encodeURIComponent(photo.downloadLocation)}`);
+    const result = await response.json();
+    setImageSearching(false);
+    if (!response.ok) return setNotice('This Unsplash image could not be prepared.');
+    setSelectedImagePreview(photo.image);
+    setUpload((current) => ({ ...current, image: null }));
+    setSelectedUnsplash(photo);
   };
 
   return (
@@ -193,19 +228,61 @@ export default function AdminFonts({ user, fonts }) {
       )}
 
       {adding && (
-        <div className="admin-modal-backdrop" role="presentation" onMouseDown={() => !busy && setAdding(false)}>
-          <form className="admin-modal" onSubmit={submitUpload} onMouseDown={(event) => event.stopPropagation()}>
-            <button className="admin-modal-close" type="button" onClick={() => setAdding(false)}><FiX /></button>
-            <span>Add to collection</span>
-            <h2>Upload a font</h2>
-            <label className="font-upload-zone"><FiUpload /><strong>Choose TTF or OTF file</strong><small>{upload.file ? upload.file.name : 'Up to 10 MB'}</small><input type="file" required accept=".ttf,.otf" onChange={(event) => setUpload({ ...upload, file: event.target.files?.[0] || null })} /></label>
-            <label className="font-upload-zone image-upload-zone"><FiUpload /><strong>Choose showcase image</strong><small>{upload.image ? upload.image.name : 'JPG, PNG, or WebP up to 8 MB'}</small><input type="file" required accept=".jpg,.jpeg,.png,.webp" onChange={(event) => setUpload({ ...upload, image: event.target.files?.[0] || null })} /></label>
-            <label>Family name<input required value={upload.familyName} onChange={(event) => setUpload({ ...upload, familyName: event.target.value })} placeholder="My new font" /></label>
-            <div className="admin-form-row">
-              <label>Style<select value={upload.style} onChange={(event) => setUpload({ ...upload, style: event.target.value })}>{['Regular', 'Thin', 'Light', 'Medium', 'Semi Bold', 'Bold', 'Extra Bold', 'Black', 'Italic'].map((item) => <option key={item}>{item}</option>)}</select></label>
-              <label>Classification<select value={upload.classification} onChange={(event) => setUpload({ ...upload, classification: event.target.value })}>{['Display', 'Serif', 'Sans serif', 'Slab serif', 'Script', 'Handwritten', 'Monospace'].map((item) => <option key={item}>{item}</option>)}</select></label>
+        <div className="font-drawer-backdrop" role="presentation" onMouseDown={() => !busy && setAdding(false)}>
+          <form className="font-drawer" onSubmit={submitUpload} onMouseDown={(event) => event.stopPropagation()}>
+            <header className="font-drawer-header">
+              <div><span>Add to collection</span><h2>Upload a font</h2></div>
+              <button className="admin-modal-close" type="button" onClick={() => setAdding(false)}><FiX /></button>
+            </header>
+            <div className="font-drawer-body">
+              <section className="font-drawer-details">
+                <span>Font file</span>
+                <label className="font-upload-zone"><FiUpload /><strong>Choose TTF or OTF file</strong><small>{upload.file ? upload.file.name : 'Up to 10 MB'}</small><input type="file" required accept=".ttf,.otf" onChange={(event) => setUpload({ ...upload, file: event.target.files?.[0] || null })} /></label>
+                <label>Family name<input required value={upload.familyName} onChange={(event) => setUpload({ ...upload, familyName: event.target.value })} placeholder="My new font" /></label>
+                <div className="admin-form-row">
+                  <label>Style<select value={upload.style} onChange={(event) => setUpload({ ...upload, style: event.target.value })}>{['Regular', 'Thin', 'Light', 'Medium', 'Semi Bold', 'Bold', 'Extra Bold', 'Black', 'Italic'].map((item) => <option key={item}>{item}</option>)}</select></label>
+                  <label>Classification<select value={upload.classification} onChange={(event) => setUpload({ ...upload, classification: event.target.value })}>{['Display', 'Serif', 'Sans serif', 'Slab serif', 'Script', 'Handwritten', 'Monospace'].map((item) => <option key={item}>{item}</option>)}</select></label>
+                </div>
+              </section>
+
+              <section className="font-drawer-images">
+                <span>Showcase image</span>
+                <div className="image-source-tabs">
+                  <button type="button" className={imageSource === 'upload' ? 'active' : ''} onClick={() => setImageSource('upload')}>Upload image</button>
+                  <button type="button" className={imageSource === 'unsplash' ? 'active' : ''} onClick={() => setImageSource('unsplash')}>Search Unsplash</button>
+                </div>
+                {imageSource === 'upload' ? (
+                  <label className="font-upload-zone image-upload-zone"><FiUpload /><strong>Choose showcase image</strong><small>{upload.image ? upload.image.name : 'JPG, PNG, or WebP up to 8 MB'}</small><input type="file" required={!upload.image && !selectedUnsplash} accept=".jpg,.jpeg,.png,.webp" onChange={(event) => { const file = event.target.files?.[0] || null; setSelectedImagePreview(file ? URL.createObjectURL(file) : ''); setUpload({ ...upload, image: file }); setSelectedUnsplash(null); }} /></label>
+                ) : (
+                  <div className="unsplash-browser">
+                    <div className="unsplash-search">
+                      <FiSearch />
+                      <input value={imageQuery} onChange={(event) => setImageQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') searchImages(event); }} placeholder="Sports, music, cinema, city…" />
+                      <button type="button" onClick={searchImages} disabled={imageSearching}>{imageSearching ? 'Searching…' : 'Search'}</button>
+                    </div>
+                    <div className="unsplash-results">
+                      {unsplashResults.map((photo) => (
+                        <button key={photo.id} type="button" className={selectedUnsplash?.id === photo.id ? 'active' : ''} onClick={() => selectUnsplashImage(photo)}>
+                          <img src={photo.thumb} alt={photo.alt} />
+                          <span>{photo.photographer}</span>
+                        </button>
+                      ))}
+                      {!unsplashResults.length && <p>Search free Unsplash photography and select an image for the font card.</p>}
+                    </div>
+                  </div>
+                )}
+                {(upload.image || selectedUnsplash) && (
+                  <div className="selected-image-preview">
+                    <img src={selectedImagePreview} alt="Selected showcase" />
+                    <div><strong>{selectedUnsplash ? `Unsplash photo by ${selectedUnsplash.photographer}` : upload.image.name}</strong><span>{selectedUnsplash ? 'Hotlinked image selected for this font' : `${Math.round(upload.image.size / 1024)} KB`}</span></div>
+                  </div>
+                )}
+              </section>
             </div>
-            <button className="admin-primary-action" disabled={busy}>{busy ? 'Uploading…' : 'Add font'}</button>
+            <footer className="font-drawer-footer">
+              <p>Font files and images are stored in Firebase. Public previews update after a successful upload.</p>
+              <button className="admin-primary-action" disabled={busy}>{busy ? 'Uploading…' : 'Add font to collection'}</button>
+            </footer>
           </form>
         </div>
       )}

@@ -1,5 +1,3 @@
-import { getSessionUser } from '../../../lib/user-session';
-
 export default async function handler(request, response) {
   if (request.method !== 'GET') {
     response.setHeader('Allow', ['GET']);
@@ -7,9 +5,11 @@ export default async function handler(request, response) {
   }
 
   try {
-    const user = await getSessionUser(request);
-    if (!user) return response.status(401).json({ error: 'Sign in to search images.' });
-    if (user.role !== 'admin') return response.status(403).json({ error: 'Administrator access is required.' });
+    const origin = request.headers.origin;
+    const requestHost = request.headers['x-forwarded-host'] || request.headers.host;
+    if (origin && new URL(origin).host !== requestHost) {
+      return response.status(403).json({ error: 'Cross-origin image search is not allowed.' });
+    }
 
     const accessKey = process.env.UNSPLASH_ACCESS_KEY;
     if (request.query.trigger) {

@@ -38,7 +38,7 @@ export default async function handler(request, response) {
         headers: { Authorization: `Client-ID ${accessKey}` },
       });
     }
-    if (!searchResponse || searchResponse.status === 403 || searchResponse.status === 429) {
+    if (!searchResponse || [401, 403, 429].includes(searchResponse.status)) {
       searchResponse = await fetch(`https://unsplash.com/napi/search/photos?${params}`);
     }
     if (!searchResponse.ok) {

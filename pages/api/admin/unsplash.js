@@ -14,9 +14,10 @@ export default async function handler(request, response) {
     const accessKey = process.env.UNSPLASH_ACCESS_KEY;
     if (request.query.trigger) {
       const triggerUrl = new URL(String(request.query.trigger));
-      if (triggerUrl.hostname !== 'api.unsplash.com' || !accessKey) {
+      if (triggerUrl.hostname !== 'api.unsplash.com') {
         return response.status(400).json({ error: 'Invalid Unsplash download trigger.' });
       }
+      if (!accessKey) return response.status(200).json({ ok: true, tracked: false });
       const triggerResponse = await fetch(triggerUrl, {
         headers: { Authorization: `Client-ID ${accessKey}` },
       });
@@ -27,15 +28,17 @@ export default async function handler(request, response) {
       return response.status(200).json({ ok: true, url: download.url });
     }
 
-    if (!accessKey) return response.status(503).json({ error: 'Add UNSPLASH_ACCESS_KEY to connect image search.' });
     const query = String(request.query.q || '').trim();
     if (!query) return response.status(400).json({ error: 'Enter an image search term.' });
 
     const params = new URLSearchParams({ query, per_page: '24', orientation: 'landscape' });
-    let searchResponse = await fetch(`https://api.unsplash.com/search/photos?${params}`, {
-      headers: { Authorization: `Client-ID ${accessKey}` },
-    });
-    if (searchResponse.status === 403 || searchResponse.status === 429) {
+    let searchResponse;
+    if (accessKey) {
+      searchResponse = await fetch(`https://api.unsplash.com/search/photos?${params}`, {
+        headers: { Authorization: `Client-ID ${accessKey}` },
+      });
+    }
+    if (!searchResponse || searchResponse.status === 403 || searchResponse.status === 429) {
       searchResponse = await fetch(`https://unsplash.com/napi/search/photos?${params}`);
     }
     if (!searchResponse.ok) {

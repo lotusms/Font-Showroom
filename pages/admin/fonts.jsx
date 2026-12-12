@@ -259,6 +259,9 @@ export default function AdminFonts({ user, fonts }) {
     familyName: candidateFamilyName,
     style: upload.style,
     classification: upload.classification,
+    image: upload.image,
+    imagePreview: selectedImagePreview,
+    selectedUnsplash,
     }];
     if (!editing) {
     const preflight = await fetch('/api/admin/fonts', {

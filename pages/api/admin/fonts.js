@@ -29,6 +29,16 @@ function inferFamilyName(filename) {
   return words.filter((word, index) => index === 0 || !styleWords.has(word.toLowerCase())).join(' ');
 }
 
+function fingerprintFontFile(filename) {
+  return String(filename)
+    .replace(/\.(ttf|otf)$/i, '')
+    .replace(/personal\s*use/gi, '')
+    .replace(/\bdemo\b/gi, '')
+    .replace(/\btrial\b/gi, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
+}
+
 export default async function handler(request, response) {
   if (request.method !== 'POST') {
     response.setHeader('Allow', ['POST']);
@@ -41,6 +51,41 @@ export default async function handler(request, response) {
     if (user.role !== 'admin') return response.status(403).json({ error: 'Administrator access is required.' });
 
     const { action } = request.body || {};
+    if (action === 'preflight') {
+      const requested = Array.isArray(request.body.fonts) ? request.body.fonts : [];
+      if (!requested.length) return response.status(400).json({ error: 'At least one staged font is required.' });
+      const allFonts = await firebaseAdminDb.collection('fonts').get();
+      const byId = new Map(allFonts.docs.map((document) => [document.id, document.data()]));
+      const existingFingerprints = new Map();
+      for (const font of byId.values()) {
+        for (const file of font.files || []) {
+          existingFingerprints.set(fingerprintFontFile(file.fileName), font.displayName || 'Existing family');
+        }
+      }
+      const staged = new Set();
+      const duplicates = [];
+      const existingFamilies = [];
+      for (const item of requested) {
+        const id = String(item.familyName || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        const fileName = String(item.fileName || '');
+        const batchKey = `${id}:${fileName.toLowerCase()}`;
+        if (staged.has(batchKey)) duplicates.push({ fileName, reason: 'Duplicate in this batch' });
+        staged.add(batchKey);
+        const existing = byId.get(id);
+        const existingFileFamily = existingFingerprints.get(fingerprintFontFile(fileName));
+        if (existing) {
+          existingFamilies.push({ familyName: existing.displayName, id });
+          if ((existing.files || []).some((file) => fingerprintFontFile(file.fileName) === fingerprintFontFile(fileName))) {
+            duplicates.push({ fileName, reason: `Already exists in ${existing.displayName}` });
+          }
+        }
+        if (existingFileFamily && !duplicates.some((item) => item.fileName === fileName)) {
+          duplicates.push({ fileName, reason: `Already exists in ${existingFileFamily}` });
+        }
+      }
+      return response.status(200).json({ ok: !duplicates.length, duplicates, existingFamilies });
+    }
+
     if (action === 'delete') {
       const id = String(request.body.id || '');
       if (!id) return response.status(400).json({ error: 'A font family is required.' });
@@ -148,7 +193,7 @@ export default async function handler(request, response) {
         if (!/\.(ttf|otf)$/i.test(originalName)) return response.status(400).json({ error: 'Only TTF and OTF files are supported.' });
         const bytes = Buffer.from(fontData, 'base64');
         if (!bytes.length || bytes.length > 10 * 1024 * 1024) return response.status(400).json({ error: 'The font must be smaller than 10 MB.' });
-        if (files.some((file) => file.fileName.toLowerCase() === originalName.toLowerCase())) {
+        if (files.some((file) => fingerprintFontFile(file.fileName) === fingerprintFontFile(originalName))) {
           return response.status(409).json({ error: 'That font file already exists in this family.' });
         }
         const fontPath = `fonts/${id}/${Date.now()}-${originalName}`;
@@ -219,8 +264,15 @@ export default async function handler(request, response) {
       const id = familyName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       const reference = firebaseAdminDb.collection('fonts').doc(id);
       const snapshot = await reference.get();
-      if (snapshot.exists && (snapshot.data().files || []).some((file) => file.fileName.toLowerCase() === originalName.toLowerCase())) {
+      if (snapshot.exists && (snapshot.data().files || []).some((file) => fingerprintFontFile(file.fileName) === fingerprintFontFile(originalName))) {
         return response.status(409).json({ error: `${originalName} already exists in ${snapshot.data().displayName || familyName}.` });
+      }
+      const catalog = await firebaseAdminDb.collection('fonts').get();
+      const duplicateAnywhere = catalog.docs.find((document) => (
+        (document.data().files || []).some((file) => fingerprintFontFile(file.fileName) === fingerprintFontFile(originalName))
+      ));
+      if (duplicateAnywhere) {
+        return response.status(409).json({ error: `${originalName} already exists in ${duplicateAnywhere.data().displayName || 'another family'}.` });
       }
       const hasReplacementImage = Boolean(externalImageUrl || imageName || imageBytes.length);
       if ((hasReplacementImage && !externalImageUrl && (!/\.(jpg|jpeg|png|webp)$/i.test(imageName) || !imageBytes.length || imageBytes.length > 8 * 1024 * 1024))
@@ -267,16 +319,19 @@ export default async function handler(request, response) {
         updatedBy: user.uid,
         createdAt: snapshot.exists ? snapshot.data().createdAt || new Date() : new Date(),
       }, { merge: true });
+      const saved = (await reference.get()).data();
 
       return response.status(201).json({
         ok: true,
         font: {
           id,
-          displayName: familyName,
-          classification,
-          files: [{ fileName: originalName, style, path }],
+          displayName: saved.displayName || familyName,
+          classification: saved.classification || classification,
+          files: saved.files || [{ fileName: originalName, style, path }],
           file: { fileName: originalName, style, path },
           previewUrl: `/api/admin/font-file?path=${encodeURIComponent(path)}`,
+          imageUrl: saved.image?.url || (saved.image?.path ? `/api/admin/font-file?path=${encodeURIComponent(saved.image.path)}` : ''),
+          imageCredit: saved.image?.credit || null,
           source: 'firebase',
         },
       });

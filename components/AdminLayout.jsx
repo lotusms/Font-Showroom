@@ -1,7 +1,7 @@
 import Head from 'next/head';
 import { useState } from 'react';
 import { signOut } from 'firebase/auth';
-import { FiChevronDown, FiGrid, FiLogOut, FiMenu, FiSearch, FiSettings, FiType, FiUser, FiX } from 'react-icons/fi';
+import { FiChevronDown, FiGrid, FiLogOut, FiMenu, FiSearch, FiSettings, FiType, FiUser, FiX, FiExternalLink } from 'react-icons/fi';
 import { getFirebaseAuth } from '../lib/firebase-client';
 
 export default function AdminLayout({ user, title, children, contentClassName = 'admin-content', activeSection = 'overview' }) {
@@ -34,7 +34,7 @@ export default function AdminLayout({ user, title, children, contentClassName = 
             {user.role === 'admin' && <a className={activeSection === 'fonts' ? 'active' : ''} href="/admin/fonts"><FiType /> Font collection</a>}
           </nav>
           <div className="admin-sidebar-bottom">
-            <a href="/"><FiSettings /> View website</a>
+            <a href="/" target="_blank" rel="noopener noreferrer"><FiExternalLink /> View website</a>
           </div>
         </aside>
         {menuOpen && <button className="admin-overlay" type="button" onClick={() => setMenuOpen(false)} aria-label="Close navigation" />}

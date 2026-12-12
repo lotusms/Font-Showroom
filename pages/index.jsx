@@ -157,6 +157,24 @@ function FontSample({ font, onSelect, selected, rowClass = '' }) {
   const resetTimer = useRef(null);
   const previewRef = useRef(null);
 
+  const fitPreviewText = () => {
+    const preview = previewRef.current;
+    if (!preview) return;
+
+    preview.style.fontSize = '';
+    const styles = window.getComputedStyle(preview);
+    const availableWidth = preview.clientWidth
+      - Number.parseFloat(styles.paddingLeft)
+      - Number.parseFloat(styles.paddingRight);
+    const range = document.createRange();
+    range.selectNodeContents(preview);
+    const contentWidth = range.getBoundingClientRect().width;
+    if (!availableWidth || contentWidth <= availableWidth) return;
+
+    const fontSize = Number.parseFloat(styles.fontSize);
+    preview.style.fontSize = `${Math.max(1, fontSize * availableWidth / contentWidth * 0.98)}px`;
+  };
+
   useEffect(() => {
     let active = true;
     setLoaded(false);
@@ -186,16 +204,32 @@ function FontSample({ font, onSelect, selected, rowClass = '' }) {
 
   useEffect(() => {
     if (previewRef.current) previewRef.current.textContent = font.name;
+    window.requestAnimationFrame(fitPreviewText);
     return () => window.clearTimeout(resetTimer.current);
   }, [font.name]);
+
+  useEffect(() => {
+    const preview = previewRef.current;
+    if (!preview?.parentElement) return;
+
+    const observer = new ResizeObserver(fitPreviewText);
+    observer.observe(preview.parentElement);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    window.requestAnimationFrame(fitPreviewText);
+  }, [loaded]);
 
   const resetPreview = () => {
     window.clearTimeout(resetTimer.current);
     if (previewRef.current) previewRef.current.textContent = font.name;
+    fitPreviewText();
   };
 
   const schedulePreviewReset = () => {
     window.clearTimeout(resetTimer.current);
+    fitPreviewText();
     resetTimer.current = window.setTimeout(resetPreview, 2 * 60 * 1000);
   };
 
@@ -249,9 +283,18 @@ function FontSample({ font, onSelect, selected, rowClass = '' }) {
           role="textbox"
           contentEditable
           suppressContentEditableWarning
-          aria-multiline="true"
+          aria-multiline="false"
           aria-label={`Custom preview text for ${font.name}`}
           onInput={schedulePreviewReset}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.preventDefault();
+          }}
+          onPaste={(event) => {
+            event.preventDefault();
+            const text = event.clipboardData.getData('text/plain').replace(/\s+/g, ' ');
+            document.execCommand('insertText', false, text);
+            fitPreviewText();
+          }}
           onClick={(event) => event.stopPropagation()}
           spellCheck={false}
           style={{ fontFamily: loaded ? `"${familyFor(font)}"` : 'serif' }}

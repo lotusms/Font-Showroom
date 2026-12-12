@@ -524,6 +524,7 @@ export default function AdminFonts({ user, fonts }) {
               <div><span>{editing ? 'Edit font family' : 'Add to collection'}</span><h2>{editing ? editing.displayName : 'Upload a font'}</h2></div>
               <button className="admin-modal-close" type="button" onClick={closeFontDrawer}><FiX /></button>
             </header>
+            {notice && <div className="font-drawer-notice">{notice}</div>}
             <div className="font-drawer-body">
               <section className="font-drawer-details">
                 <span>{editing ? 'Add another style file' : 'Font file'}</span>

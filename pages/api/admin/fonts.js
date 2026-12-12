@@ -211,7 +211,7 @@ export default async function handler(request, response) {
       const imageData = Buffer.from(String(request.body.imageData || ''), 'base64');
       if (externalImageUrl) {
         const parsed = new URL(externalImageUrl);
-        if (parsed.hostname !== 'images.unsplash.com') return response.status(400).json({ error: 'The external image must be hosted by Unsplash.' });
+        if (parsed.protocol !== 'https:' || !parsed.hostname.endsWith('.unsplash.com')) return response.status(400).json({ error: 'The external image must be hosted by Unsplash.' });
         if (image.path) await firebaseAdminBucket.file(image.path).delete({ ignoreNotFound: true });
         image = { path: '', url: externalImageUrl, source: 'unsplash', credit: request.body.imageCredit || null };
       } else if (imageName && imageData.length) {
@@ -279,7 +279,7 @@ export default async function handler(request, response) {
         || (!snapshot.exists && !hasReplacementImage)) {
         return response.status(400).json({ error: 'A showcase JPG, PNG, or WebP image smaller than 8 MB is required.' });
       }
-      if (externalImageUrl && new URL(externalImageUrl).hostname !== 'images.unsplash.com') {
+      if (externalImageUrl && (new URL(externalImageUrl).protocol !== 'https:' || !new URL(externalImageUrl).hostname.endsWith('.unsplash.com'))) {
         return response.status(400).json({ error: 'The external image must be hosted by Unsplash.' });
       }
       const classification = String(request.body.classification || 'Display');

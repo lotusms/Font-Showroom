@@ -478,6 +478,7 @@ footer p span { display: inline-block; margin-top: 5px; font: 8px 'DM Mono', mon
 .font-drawer-header { min-height: 105px; padding: 25px 34px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
 .font-drawer-header > div > span { font: 8px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .14em; color: #77756e; }
 .font-drawer-header h2 { margin: 9px 0 0; font-size: 36px; letter-spacing: -.05em; }
+.font-drawer-notice { margin: 0; padding: 11px 34px; border-bottom: 1px solid #c9d39b; background: #e9efcf; color: #465716; font-size: 10px; }
 .font-drawer-header .admin-modal-close { position: static; flex: 0 0 auto; }
 .font-drawer-body { min-height: 0; flex: 1; overflow-y: auto; display: grid; grid-template-columns: minmax(280px, .75fr) minmax(420px, 1.25fr); }
 .font-drawer-details, .font-drawer-images { padding: 32px 34px; }

@@ -365,7 +365,7 @@ footer p span { display: inline-block; margin-top: 5px; font: 8px 'DM Mono', mon
 .admin-stats p { margin: auto 0 0; color: #77756e; font: 8px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .1em; }
 .admin-stats strong { display: block; margin-top: 7px; color: var(--ink); font: 500 28px 'DM Sans', sans-serif; letter-spacing: -.04em; }
 .admin-stats small { margin-top: 8px; color: #99968e; font-size: 9px; }
-.admin-panels { display: grid; grid-template-columns: 1.5fr .8fr; gap: 28px; }
+/* .admin-panels { display: grid; grid-template-columns: 1.5fr .8fr; gap: 28px; } */
 .admin-panel { border: 1px solid var(--line); background: #f6f3ec; padding: 25px; }
 .admin-panel-heading { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid var(--line); padding-bottom: 17px; margin-bottom: 5px; }
 .admin-panel-heading span { font: 8px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .12em; color: #77756e; }
@@ -384,6 +384,30 @@ footer p span { display: inline-block; margin-top: 5px; font: 8px 'DM Mono', mon
 .admin-quick-panel p { margin: 0; font-size: 11px; font-weight: 600; }
 .admin-quick-panel small { display: block; margin-top: 5px; color: #88857e; font-size: 9px; font-weight: 400; }
 .admin-quick-panel b { font-weight: 400; }
+.admin-mini-font-picker { display: flex; position: relative; flex-direction: column; gap: 6px; margin: 17px 0; }
+.admin-mini-font-picker > span, .admin-mini-controls > span { font: 8px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .11em; color: #77756e; }
+.admin-mini-font-trigger { width: 100%; height: 38px; border: 1px solid var(--line); background: white; padding: 0 10px; color: var(--ink); display: flex; align-items: center; justify-content: space-between; font-size: 11px; cursor: pointer; }
+.admin-mini-font-trigger svg { width: 13px; transition: transform .18s; }
+.admin-mini-font-trigger svg.open { transform: rotate(180deg); }
+.admin-mini-font-menu { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; max-height: 245px; overflow-y: auto; padding: 5px; border: 1px solid var(--line); background: #f8f5ee; box-shadow: 0 14px 35px rgba(0,0,0,.18); }
+.admin-mini-font-menu button { width: 100%; min-height: 35px; border: 0; border-radius: 2px; background: transparent; color: var(--ink); padding: 0 9px; display: flex; justify-content: space-between; align-items: center; font-size: 10px; text-align: left; cursor: pointer; }
+.admin-mini-font-menu button:hover, .admin-mini-font-menu button.active { background: #e5dfd4; }
+.admin-mini-font-menu button.active { box-shadow: inset 2px 0 var(--orange); }
+.admin-mini-font-menu svg { width: 12px; color: var(--orange); }
+.admin-mini-playground textarea { width: 100%; min-height: 155px; resize: none; border: 0; outline: 0; background: var(--ink); color: white; padding: 27px 24px; line-height: 1; letter-spacing: -.035em; }
+.admin-mini-controls { padding: 14px 0 3px; }
+.admin-mini-controls-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.admin-mini-controls > span { display: flex; justify-content: space-between; }
+.admin-mini-controls b { font-weight: 400; }
+.admin-mini-controls input { width: 100%; margin-top: 11px; accent-color: var(--acid); cursor: pointer; }
+.admin-collection-panel .tester-compact { margin-top: 18px; }
+.admin-collection-panel .tester-compact .test-canvas { min-height: 155px; padding: 28px 24px; }
+.admin-collection-panel .tester-compact .tester-controls { grid-template-columns: 1fr 1fr 1fr; gap: 18px; padding: 15px 17px; }
+.admin-collection-panel .tester-compact .alignment { display: none; }
+.admin-collection-panel .tester-compact .tester-topbar { min-height: 65px; }
+.admin-collection-panel .tester-compact .picker-button { padding: 13px 16px; }
+.admin-collection-panel .tester-compact .variant-picker { min-width: 145px; padding: 11px 14px; }
+.admin-collection-panel .tester-compact .contrast-button { width: 58px; }
 .admin-overlay { display: none; }
 .admin-footer { min-height: 54px; padding: 0 3.5vw; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; color: #8a877f; font: 8px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .11em; }
 .font-admin-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 30px; margin-bottom: 42px; }
@@ -453,6 +477,7 @@ footer p span { display: inline-block; margin-top: 5px; font: 8px 'DM Mono', mon
 .admin-modal > label, .admin-form-row label { display: block; margin-bottom: 18px; font: 8px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .1em; color: #65645e; }
 .admin-modal input:not([type="file"]), .admin-modal select { width: 100%; height: 43px; margin-top: 7px; border: 1px solid var(--line); border-radius: 0; background: #fff; padding: 0 11px; color: var(--ink); font: 12px 'DM Sans', sans-serif; text-transform: none; letter-spacing: normal; outline: 0; }
 .admin-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.font-drawer-details .admin-form-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .admin-custom-select { position: relative; min-width: 0; margin-bottom: 18px; }
 .admin-custom-select > span { display: block; margin-bottom: 7px; font: 8px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .1em; color: #65645e; }
 .admin-custom-trigger { width: 100%; height: 43px; border: 1px solid var(--line); background: white; color: var(--ink); padding: 0 11px; display: flex; align-items: center; justify-content: space-between; font-size: 12px; cursor: pointer; }
@@ -534,6 +559,25 @@ footer p span { display: inline-block; margin-top: 5px; font: 8px 'DM Mono', mon
 .bulk-font-row .admin-custom-select > span { font-size: 7px; margin-bottom: 5px; }
 .bulk-font-row .admin-custom-trigger { height: 34px; font-size: 9px; }
 .bulk-font-row > button { grid-column: 4; grid-row: 1; width: 24px; height: 34px; border: 0; background: transparent; color: #9d4329; cursor: pointer; }
+.existing-font-files { margin: 0 0 22px; border: 1px solid var(--line); background: #f8f5ee; }
+.existing-font-files-heading { min-height: 39px; padding: 0 12px; border-bottom: 1px solid var(--line); background: #e9e4db; display: flex; align-items: center; justify-content: space-between; }
+.existing-font-files-heading span { font: 8px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .1em; }
+.existing-font-files-heading small { font-size: 8px; color: #77756e; }
+.existing-font-file { padding: 11px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: minmax(150px, 1.25fr) minmax(85px, .7fr) minmax(80px, .65fr) 62px; gap: 8px; align-items: end; }
+.existing-font-file:last-child { border-bottom: 0; }
+.existing-font-file.removed { opacity: .42; background: #eee2dc; }
+.existing-font-file-main { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.existing-font-file-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; }
+.existing-font-file > label { margin: 0; }
+.existing-font-file > label > span { display: block; margin-bottom: 5px; font: 7px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .08em; color: #77756e; }
+.existing-font-file > label > input { width: 100%; height: 33px; border: 1px solid var(--line); background: white; padding: 0 8px; font-size: 9px; }
+.existing-font-file .admin-custom-select { margin: 0; }
+.existing-font-file .admin-custom-select > span { margin-bottom: 5px; font-size: 7px; }
+.existing-font-file .admin-custom-trigger { height: 33px; font-size: 9px; }
+.replace-font-file { width: max-content; border-bottom: 1px solid var(--ink); font: 7px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .08em; cursor: pointer; }
+.replace-font-file input { display: none; }
+.remove-existing-font { height: 33px; border: 1px solid rgba(163,64,37,.35); background: transparent; color: #a34025; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 8px; cursor: pointer; }
+.remove-existing-font svg { width: 11px; }
 
 .member-dashboard { min-height: 100vh; background: var(--paper); display: grid; grid-template-columns: 240px minmax(0, 1fr); }
 .member-sidebar { position: sticky; top: 0; height: 100vh; padding: 28px 24px 24px; background: var(--ink); color: #e6e2d9; display: flex; flex-direction: column; z-index: 40; }
@@ -639,7 +683,6 @@ footer p span { display: inline-block; margin-top: 5px; font: 8px 'DM Mono', mon
   .auth-page { grid-template-columns: .8fr 1.2fr; }
   .admin-dashboard { grid-template-columns: 210px minmax(0, 1fr); }
   .admin-stats { grid-template-columns: repeat(2, 1fr); }
-  .admin-panels { grid-template-columns: 1fr; }
   .member-dashboard { grid-template-columns: 210px minmax(0, 1fr); }
   .settings-section { grid-template-columns: 1fr; gap: 25px; }
   .glyph-workspace { grid-template-columns: 240px minmax(0, 1fr); gap: 30px; }
@@ -743,6 +786,7 @@ footer p span { display: inline-block; margin-top: 5px; font: 8px 'DM Mono', mon
   .admin-stats { grid-template-columns: 1fr 1fr; }
   .admin-stats article { min-height: 145px; padding: 16px; }
   .admin-type-samples > div { grid-template-columns: 72px 1fr; }
+  .admin-mini-controls-grid { grid-template-columns: 1fr; gap: 0; }
   .auth-name-row, .settings-name-row { grid-template-columns: 1fr; gap: 0; }
   .member-dashboard { display: block; }
   .member-sidebar { position: fixed; left: 0; top: 0; width: 240px; transform: translateX(-100%); transition: transform .2s; }

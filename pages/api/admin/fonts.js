@@ -186,7 +186,26 @@ export default async function handler(request, response) {
       if (duplicate) return response.status(409).json({ error: `${displayName} already exists in the collection.` });
 
       const current = snapshot.data();
-      const files = [...(current.files || [])];
+      const submittedFiles = Array.isArray(request.body.existingFiles) ? request.body.existingFiles : null;
+      const files = [];
+      const pathsToDelete = [];
+      if (submittedFiles) {
+        for (const submitted of submittedFiles) {
+          if (submitted.remove) {
+            if (submitted.path) pathsToDelete.push(submitted.path);
+            continue;
+          }
+          files.push({
+            fileName: submitted.originalFileName || submitted.fileName,
+            style: String(submitted.style || 'Regular'),
+            format: String(submitted.format || submitted.fileName?.split('.').pop()?.toUpperCase() || 'TTF'),
+            path: submitted.path,
+          });
+        }
+        if (!files.length) return response.status(400).json({ error: 'A font family must keep at least one file.' });
+      } else {
+        files.push(...(current.files || []));
+      }
       const originalName = safeFileName(String(request.body.fileName || ''));
       const fontData = String(request.body.data || '');
       if (originalName) {
@@ -202,7 +221,12 @@ export default async function handler(request, response) {
           resumable: false,
           metadata: { cacheControl: 'public,max-age=31536000,immutable' },
         });
-        files.push({ fileName: originalName, style: String(request.body.style || 'Regular'), path: fontPath });
+        files.push({
+          fileName: originalName,
+          style: String(request.body.style || 'Regular'),
+          format: String(request.body.format || originalName.split('.').pop().toUpperCase()),
+          path: fontPath,
+        });
       }
 
       let image = current.image || {};
@@ -237,6 +261,7 @@ export default async function handler(request, response) {
         updatedAt: new Date(),
         updatedBy: user.uid,
       }, { merge: true });
+      await Promise.all(pathsToDelete.map((path) => firebaseAdminBucket.file(path).delete({ ignoreNotFound: true })));
       return response.status(200).json({
         ok: true,
         font: {
@@ -302,7 +327,7 @@ export default async function handler(request, response) {
       }
 
       const files = snapshot.exists ? snapshot.data().files || [] : [];
-      files.push({ fileName: originalName, style, path });
+      files.push({ fileName: originalName, style, format: String(request.body.format || originalName.split('.').pop().toUpperCase()), path });
       await reference.set({
         displayName: familyName,
         classification,
@@ -328,7 +353,7 @@ export default async function handler(request, response) {
           displayName: saved.displayName || familyName,
           classification: saved.classification || classification,
           files: saved.files || [{ fileName: originalName, style, path }],
-          file: { fileName: originalName, style, path },
+          file: { fileName: originalName, style, format: String(request.body.format || originalName.split('.').pop().toUpperCase()), path },
           previewUrl: `/api/admin/font-file?path=${encodeURIComponent(path)}`,
           imageUrl: saved.image?.url || (saved.image?.path ? `/api/admin/font-file?path=${encodeURIComponent(saved.image.path)}` : ''),
           imageCredit: saved.image?.credit || null,

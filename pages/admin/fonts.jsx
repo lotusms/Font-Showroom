@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FiAlertTriangle, FiCheck, FiChevronDown, FiEdit2, FiImage, FiPlus, FiSearch, FiTrash2, FiType, FiUpload, FiX } from 'react-icons/fi';
+import { FiAlertTriangle, FiEdit2, FiImage, FiPlus, FiSearch, FiTrash2, FiType, FiUpload, FiX } from 'react-icons/fi';
 import { getFirebaseAuth } from '../../lib/firebase-client';
 import AdminLayout from '../../components/AdminLayout';
+import CustomSelect from '../../components/CustomSelect';
+import LabeledInput from '../../components/LabeledInput';
+import FontFileRow from '../../components/FontFileRow';
 import { firebaseAdminDb } from '../../lib/firebase-admin';
 import { getSessionUser } from '../../lib/user-session';
 import { getCookie, serializeSessionCookie, SESSION_COOKIE } from '../../lib/auth-session';
@@ -23,6 +26,10 @@ function inferFamilyName(filename) {
     'oblique', 'condensed', 'display', 'smallcaps',
   ]);
   return words.filter((word, index) => index === 0 || !styleWords.has(word.toLowerCase())).join(' ').trim();
+}
+
+function inferFormat(filename) {
+  return filename.toLowerCase().endsWith('.otf') ? 'OTF' : 'TTF';
 }
 
 function classify(name) {
@@ -59,44 +66,8 @@ function AdminFontSample({ font }) {
   }, [font.id, previewFile, previewUrl]);
 
   return (
-    <div className="font-admin-sample">
-      <strong style={{ fontFamily: family }}>{font.displayName}</strong>
-    </div>
-  );
-}
-
-function CustomSelect({ label, value, options, onChange }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="admin-custom-select">
-      <span>{label}</span>
-      <button
-        type="button"
-        className="admin-custom-trigger"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
-      >
-        <span>{value}</span>
-        <FiChevronDown className={open ? 'open' : ''} />
-      </button>
-      {open && (
-        <div className="admin-custom-menu" role="listbox" aria-label={label}>
-          {options.map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="option"
-              aria-selected={option === value}
-              className={option === value ? 'active' : ''}
-              onClick={() => { onChange(option); setOpen(false); }}
-            >
-              <span>{option}</span>
-              {option === value && <FiCheck />}
-            </button>
-          ))}
-        </div>
-      )}
+    <div className="flex min-h-[42px] w-full min-w-0 flex-col justify-center pr-[18px]">
+      <strong className="overflow-visible whitespace-nowrap text-[clamp(18px,2vw,27px)] font-normal leading-none tracking-[-.03em]" style={{ fontFamily: family }}>{font.displayName}</strong>
     </div>
   );
 }
@@ -107,9 +78,10 @@ export default function AdminFonts({ user, fonts }) {
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState({ completed: 0, total: 0, current: '' });
   const [notice, setNotice] = useState('');
   const [fontList, setFontList] = useState(fonts);
-  const [upload, setUpload] = useState({ file: null, image: null, familyName: '', classification: 'Display', style: 'Regular' });
+  const [upload, setUpload] = useState({ file: null, image: null, familyName: '', classification: 'Display', style: 'Regular', format: 'TTF' });
   const [imageSource, setImageSource] = useState('upload');
   const [imageQuery, setImageQuery] = useState('');
   const [unsplashResults, setUnsplashResults] = useState([]);
@@ -122,13 +94,17 @@ export default function AdminFonts({ user, fonts }) {
   const [rowsPerPage, setRowsPerPage] = useState(24);
   const [bulkDrafts, setBulkDrafts] = useState([]);
   const [activeBulkIndex, setActiveBulkIndex] = useState(0);
+  const [activeSelectMenu, setActiveSelectMenu] = useState('');
+  const [editingFiles, setEditingFiles] = useState([]);
 
   const resetAddDrawer = () => {
     if (selectedImagePreview.startsWith('blob:')) URL.revokeObjectURL(selectedImagePreview);
     setEditing(null);
-    setUpload({ file: null, image: null, familyName: '', classification: 'Display', style: 'Regular' });
+    setEditingFiles([]);
+    setUpload({ file: null, image: null, familyName: '', classification: 'Display', style: 'Regular', format: 'TTF' });
     setBulkDrafts([]);
     setActiveBulkIndex(0);
+    setActiveSelectMenu('');
     setImageSource('upload');
     setImageQuery('');
     setUnsplashResults([]);
@@ -139,6 +115,7 @@ export default function AdminFonts({ user, fonts }) {
     setDragTarget('');
     setNotice('');
     setBusy(false);
+    setUploadProgress({ completed: 0, total: 0, current: '' });
   };
 
   const openAddDrawer = () => {
@@ -166,14 +143,17 @@ export default function AdminFonts({ user, fonts }) {
   }, [query, rowsPerPage]);
 
   useEffect(() => {
-    const objectUrl = upload.file ? URL.createObjectURL(upload.file) : '';
-    const previewUrl = objectUrl || editing?.previewUrl || '';
+    const activeEditingFile = editing ? editingFiles.find((file) => file.active) || editingFiles[0] : null;
+    const activeBulkFile = !editing ? bulkDrafts[activeBulkIndex] : null;
+    const activeFile = activeEditingFile || activeBulkFile;
+    const objectUrl = activeFile?.file ? URL.createObjectURL(activeFile.file) : '';
+    const previewUrl = objectUrl || (activeEditingFile?.path ? `/api/admin/font-file?path=${encodeURIComponent(activeEditingFile.path)}` : editing?.previewUrl || '');
     if (!previewUrl) {
       setPreviewFontFamily('serif');
       return;
     }
     const familyName = `UploadPreview${Date.now()}`;
-    const sourceName = upload.file?.name || editing?.files?.[0]?.fileName || '';
+    const sourceName = activeFile?.fileName || activeFile?.file?.name || editing?.files?.[0]?.fileName || '';
     const format = sourceName.toLowerCase().endsWith('.otf') ? 'opentype' : 'truetype';
     const face = new FontFace(familyName, `url("${previewUrl}") format("${format}")`);
     let active = true;
@@ -187,7 +167,7 @@ export default function AdminFonts({ user, fonts }) {
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [upload.file, editing]);
+  }, [upload.file, editing, editingFiles, bulkDrafts, activeBulkIndex]);
 
   const candidateFamilyName = upload.familyName.trim() || (upload.file ? inferFamilyName(upload.file.name) : '');
   const duplicateFamily = fontList.find((font) => (
@@ -205,6 +185,13 @@ export default function AdminFonts({ user, fonts }) {
       classification: font.classification,
       style: font.files?.[0]?.style || 'Regular',
     });
+    setEditingFiles((font.files || []).map((file, index) => ({
+      key: `${file.path || file.fileName}-${index}`,
+      ...file,
+      format: file.format || file.fileName.split('.').pop().toUpperCase(),
+      remove: false,
+      active: index === 0,
+    })));
     setSelectedImagePreview(font.imageUrl || '');
     setSelectedUnsplash(font.imageCredit ? {
       photographer: font.imageCredit.photographer,
@@ -244,10 +231,17 @@ export default function AdminFonts({ user, fonts }) {
 
   const submitUpload = async (event) => {
     event.preventDefault();
+    if (busy) return;
     if (!editing && !upload.file && !bulkDrafts.length) return setNotice('Choose or drop a TTF or OTF font file.');
+    if (editing && !editingFiles.some((file) => !file.remove) && !upload.file) return setNotice('A font family must keep at least one file.');
     if (!editing && !bulkDrafts.length && !duplicateFamily && !upload.image && !selectedUnsplash) return setNotice('Choose, drop, or search for a showcase image.');
     if (!upload.familyName.trim() && upload.file) setUpload((current) => ({ ...current, familyName: cleanFontName(upload.file.name) }));
     setBusy(true);
+    setUploadProgress({
+      completed: 0,
+      total: bulkDrafts.length || 1,
+      current: editing ? 'Saving font family…' : 'Checking font files…',
+    });
     const readFile = (file) => new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result).split(',')[1]);
@@ -259,6 +253,7 @@ export default function AdminFonts({ user, fonts }) {
     familyName: candidateFamilyName,
     style: upload.style,
     classification: upload.classification,
+    format: upload.format,
     image: upload.image,
     imagePreview: selectedImagePreview,
     selectedUnsplash,
@@ -271,7 +266,7 @@ export default function AdminFonts({ user, fonts }) {
         action: 'preflight',
         fonts: drafts.map((draft) => ({
           familyName: draft.familyName,
-          fileName: draft.file.name,
+        fileName: draft.file.name,
         })),
       }),
     });
@@ -299,10 +294,23 @@ export default function AdminFonts({ user, fonts }) {
     const seenFamilies = new Set();
     let savedCount = 0;
     for (const draft of drafts) {
+    setUploadProgress((current) => ({
+      ...current,
+      current: editing ? 'Saving font family…' : `Adding ${draft.familyName || draft.file.name}…`,
+    }));
     const data = draft.file ? await readFile(draft.file) : '';
     const familyKey = draft.familyName.toLowerCase().replace(/[^a-z0-9]+/g, '');
     const shouldIncludeImage = !editing && !seenFamilies.has(familyKey);
     const imageData = draft.image ? await readFile(draft.image) : '';
+    const existingFiles = editing ? await Promise.all(editingFiles.map(async (file) => ({
+      fileName: file.fileName,
+      originalFileName: file.fileName,
+      style: file.style,
+      format: file.format,
+      path: file.path,
+      remove: file.remove,
+      replacementData: '',
+    }))) : [];
     seenFamilies.add(familyKey);
     const response = await fetch('/api/admin/fonts', {
       method: 'POST',
@@ -314,6 +322,8 @@ export default function AdminFonts({ user, fonts }) {
         familyName: draft.familyName || editing.displayName,
         classification: draft.classification,
         style: draft.style,
+        format: draft.format,
+        existingFiles,
         data,
         imageName: shouldIncludeImage ? draft.image?.name || '' : '',
         imageData: shouldIncludeImage ? imageData : '',
@@ -327,9 +337,9 @@ export default function AdminFonts({ user, fonts }) {
       }),
     });
     const result = await response.json();
-    setBusy(false);
       if (!response.ok) {
         setBusy(false);
+        setUploadProgress({ completed: 0, total: 0, current: '' });
         return setNotice(result.error || 'Unable to upload the font.');
       }
       setFontList((current) => {
@@ -339,6 +349,7 @@ export default function AdminFonts({ user, fonts }) {
         return [result.font, ...current];
       });
       savedCount += 1;
+      setUploadProgress((current) => ({ ...current, completed: savedCount }));
       if (editing) break;
     }
     setBusy(false);
@@ -402,13 +413,13 @@ export default function AdminFonts({ user, fonts }) {
       const validFiles = droppedFiles.filter((item) => /\.(ttf|otf)$/i.test(item.name));
       if (validFiles.length !== droppedFiles.length) setNotice('Only TTF and OTF files can be staged.');
       if (!validFiles.length) return;
-      if (validFiles.length > 1) {
-        const staged = validFiles.map((item, index) => ({
+      const staged = validFiles.map((item, index) => ({
           key: `${item.name}-${item.lastModified}-${index}`,
           file: item,
           familyName: inferFamilyName(item.name),
           style: 'Regular',
           classification: 'Display',
+          format: inferFormat(item.name),
           image: null,
           imagePreview: '',
           selectedUnsplash: null,
@@ -426,11 +437,7 @@ export default function AdminFonts({ user, fonts }) {
         if (!accepted.length) return;
         setBulkDrafts(accepted);
         setActiveBulkIndex(0);
-        setUpload((current) => ({ ...current, file: accepted[0].file, familyName: accepted[0].familyName, style: accepted[0].style, classification: accepted[0].classification }));
-      } else {
-        setBulkDrafts([]);
-        setUpload((current) => ({ ...current, file }));
-      }
+        setUpload((current) => ({ ...current, file: accepted[0].file, familyName: accepted[0].familyName, style: accepted[0].style, classification: accepted[0].classification, format: accepted[0].format }));
       return;
     }
     if (!/\.(jpg|jpeg|png|webp)$/i.test(file.name)) return setNotice('Drop a JPG, PNG, or WebP image.');
@@ -443,23 +450,23 @@ export default function AdminFonts({ user, fonts }) {
 
   return (
     <AdminLayout user={user} title="Font Collection" activeSection="fonts">
-      <header className="font-admin-heading">
+      <header className="mb-[42px] flex items-end justify-between gap-[30px] max-md:flex-col max-md:items-start">
         <div>
           <span className="eyebrow dark"><i /> Collection manager</span>
-          <h1>Your font <em>archive.</em></h1>
-          <p>Review, rename, classify, and add families to the Font Showroom collection.</p>
+          <h1 className="my-3 text-[clamp(54px,6vw,84px)] font-medium leading-[.86] tracking-[-.065em]">Your font <em className="font-['Instrument_Serif'] font-normal text-[#f16a3d]">archive.</em></h1>
+          <p className="m-0 max-w-[590px] text-[13px] leading-[1.7] text-[#706e67]">Review, rename, classify, and add families to the Font Showroom collection.</p>
         </div>
-        <button type="button" onClick={openAddDrawer}><FiPlus /> Add font</button>
+        <button type="button" onClick={openAddDrawer} className="inline-flex h-[43px] items-center justify-center gap-[9px] bg-[#20201e] px-[17px] text-[11px] text-white max-md:w-full [&>svg]:text-[#e7ff5f]"><FiPlus /> Add font</button>
       </header>
 
-      <div className="font-admin-toolbar">
-        <label><FiSearch /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search fonts or classifications" /></label>
-        <span>{filtered.length.toLocaleString()} font families</span>
+      <div className="mb-[18px] flex min-h-[62px] items-center justify-between border border-[rgba(32,32,30,.22)] px-4 max-md:flex-col max-md:items-start max-md:gap-3 max-md:py-[15px]">
+        <label className="flex w-[55%] max-w-[440px] items-center gap-[10px] text-[#77756e] max-md:w-full"><FiSearch /><input className="w-full border-0 bg-transparent text-[12px] outline-0" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search fonts or classifications" /></label>
+        <span className="font-['DM_Mono'] text-[9px] uppercase tracking-[.1em] text-[#77756e]">{filtered.length.toLocaleString()} font families</span>
       </div>
-      {notice && <div className="font-admin-notice">{notice}</div>}
+      {notice && <div className="mb-[18px] border border-[#bfc69a] bg-[#e7edcf] px-[14px] py-3 text-[11px] text-[#4c5b18]">{notice}</div>}
 
-      <section className="font-admin-table">
-        <div className="font-admin-row font-admin-table-head">
+      <section className="border border-[rgba(32,32,30,.22)] bg-[#f7f4ed]">
+        <div className="hidden min-h-[42px] grid-cols-[minmax(220px,1.6fr)_minmax(120px,.7fr)_minmax(65px,.35fr)_70px_72px] items-center gap-5 border-b border-[rgba(32,32,30,.22)] bg-[#e8e3da] px-5 font-['DM_Mono'] text-[7px] uppercase tracking-[.12em] text-[#77756e] md:grid">
           <span>Font family</span>
           <span>Classification</span>
           <span>Files</span>
@@ -467,15 +474,15 @@ export default function AdminFonts({ user, fonts }) {
           <span className="flex justify-center">Delete</span>
         </div>
         {visible.map((font) => (
-          <div className="font-admin-row" key={font.id}>
-            <div className="font-admin-name">
-              {font.imageUrl ? <img className="font-admin-thumb mr-4" src={font.imageUrl} alt="" /> : <span className="font-admin-thumb empty" />}
+          <div className="grid min-h-[74px] grid-cols-[1fr_auto] items-center gap-5 border-b border-[rgba(32,32,30,.22)] px-5 py-3 text-[11px] md:grid-cols-[minmax(220px,1.6fr)_minmax(120px,.7fr)_minmax(65px,.35fr)_70px_72px] md:py-0" key={font.id}>
+            <div className="flex min-w-0 items-center">
+              {font.imageUrl ? <img className="mr-4 h-11 w-[74px] shrink-0 rounded-[2px] bg-[#d9d5cc] object-cover max-md:w-16" src={font.imageUrl} alt="" /> : <span className="mr-4 block h-11 w-[74px] shrink-0 rounded-[2px] bg-[#d9d5cc]" />}
               <AdminFontSample font={font} />
             </div>
-            <span className="font-admin-category">{font.classification}</span>
-            <span>{font.files.length} {font.files.length === 1 ? 'file' : 'files'}</span>
-            <button type="button" onClick={() => openEdit(font)} aria-label={`Edit ${font.displayName}`}><FiEdit2 /></button>
-            <button type="button" className="text-red-600" onClick={() => setDeleting(font)} aria-label={`Delete ${font.displayName}`}><FiTrash2 /></button>
+            <span className="hidden w-max rounded-[20px] border border-[rgba(32,32,30,.22)] px-2 py-[5px] font-['DM_Mono'] text-[8px] uppercase tracking-[.07em] text-[#5d5b55] md:block">{font.classification}</span>
+            <span className="hidden md:block">{font.files.length} {font.files.length === 1 ? 'file' : 'files'}</span>
+            <button type="button" className="inline-flex items-center justify-center text-[10px] hover:text-[#f16a3d]" onClick={() => openEdit(font)} aria-label={`Edit ${font.displayName}`}><FiEdit2 /></button>
+            <button type="button" className="inline-flex h-7 w-7 items-center justify-center text-red-700 hover:text-red-900" onClick={() => setDeleting(font)} aria-label={`Delete ${font.displayName}`}><FiTrash2 /></button>
           </div>
         ))}
         {!filtered.length && <div className="font-admin-empty"><FiSearch /><strong>No fonts found</strong><span>Try a different name or classification.</span></div>}
@@ -508,67 +515,145 @@ export default function AdminFonts({ user, fonts }) {
         </div>
       )}
       {filtered.length > rowsPerPage && (
-        <div className="font-admin-pagination">
-          <button type="button" disabled={listPage === 1} onClick={() => setListPage((page) => page - 1)}>Previous</button>
-          <span>{listPage} / {pageCount}</span>
-          <div className="admin-page-size" aria-label="Rows per page">
+        <div className="mt-[18px] flex items-center justify-end gap-3">
+          <button type="button" className="h-[34px] min-w-[72px] border border-[rgba(32,32,30,.22)] bg-transparent text-[9px] uppercase tracking-[.08em] disabled:cursor-default disabled:opacity-35" disabled={listPage === 1} onClick={() => setListPage((page) => page - 1)}>Previous</button>
+          <span className="font-['DM_Mono'] text-[8px] text-[#77756e]">{listPage} / {pageCount}</span>
+          <div className="flex border border-[rgba(32,32,30,.22)]" aria-label="Rows per page">
             {[24, 50, 100].map((size) => (
-              <button key={size} type="button" className={rowsPerPage === size ? 'active' : ''} onClick={() => setRowsPerPage(size)}>{size}</button>
+              <button key={size} type="button" className={`h-[30px] min-w-[34px] border-l border-[rgba(32,32,30,.22)] px-[7px] text-[9px] first:border-l-0 ${rowsPerPage === size ? 'bg-[#20201e] text-[#e7ff5f]' : 'bg-transparent text-[#20201e]'}`} onClick={() => setRowsPerPage(size)}>{size}</button>
             ))}
           </div>
-          <button type="button" disabled={listPage === pageCount} onClick={() => setListPage((page) => page + 1)}>Next</button>
+          <button type="button" className="h-[34px] min-w-[72px] border border-[rgba(32,32,30,.22)] bg-transparent text-[9px] uppercase tracking-[.08em] disabled:cursor-default disabled:opacity-35" disabled={listPage === pageCount} onClick={() => setListPage((page) => page + 1)}>Next</button>
         </div>
       )}
 
       {(adding || editing) && (
-        <div className="font-drawer-backdrop" role="presentation" onMouseDown={() => !busy && closeFontDrawer()}>
-          <form className="font-drawer" onSubmit={submitUpload} onMouseDown={(event) => event.stopPropagation()}>
-            <header className="font-drawer-header">
-              <div><span>{editing ? 'Edit font family' : 'Add to collection'}</span><h2>{editing ? editing.displayName : 'Upload a font'}</h2></div>
-              <button className="admin-modal-close" type="button" onClick={closeFontDrawer}><FiX /></button>
+        <div className="fixed inset-0 z-[100] flex justify-end bg-black/60" role="presentation" onMouseDown={() => !busy && closeFontDrawer()}>
+          <form className="relative flex h-screen w-[min(94vw,1500px)] flex-col bg-[#f5f1e9] shadow-[-25px_0_80px_rgba(0,0,0,.28)] max-md:w-[97vw]" onSubmit={submitUpload} onMouseDown={(event) => event.stopPropagation()}>
+            {busy && uploadProgress.total > 0 && (
+              <div
+                className="absolute inset-0 z-50 flex items-center justify-center bg-[#f5f1e9]/95 px-6 backdrop-blur-[2px]"
+                role="status"
+                aria-live="polite"
+                aria-label={editing ? 'Saving font changes' : 'Adding fonts to the collection'}
+              >
+                <div className="w-full max-w-[520px] border border-[rgba(32,32,30,.24)] bg-white p-8 shadow-[0_24px_80px_rgba(0,0,0,.18)]">
+                  <div className="mb-6 flex items-start justify-between gap-6">
+                    <div>
+                      <p className="m-0 font-['DM_Mono'] text-[9px] uppercase tracking-[.13em] text-[#77756e]">{editing ? 'Saving changes' : 'Adding fonts'}</p>
+                      <strong className="mt-2 block text-[28px] font-medium leading-none tracking-[-.045em]">{uploadProgress.current}</strong>
+                    </div>
+                    <span className="font-['DM_Mono'] text-[11px] text-[#77756e]">{uploadProgress.completed} / {uploadProgress.total}</span>
+                  </div>
+                  <div className="h-[7px] overflow-hidden bg-[#e3dfd5]" role="progressbar" aria-valuemin={0} aria-valuemax={uploadProgress.total} aria-valuenow={uploadProgress.completed}>
+                    <div
+                      className={`h-full bg-[#e7ff5f] transition-[width] duration-300 ${uploadProgress.completed === 0 ? 'w-[8%] animate-pulse' : ''}`}
+                      style={uploadProgress.completed > 0 ? { width: `${(uploadProgress.completed / uploadProgress.total) * 100}%` } : undefined}
+                    />
+                  </div>
+                  <p className="mb-0 mt-4 text-[11px] leading-normal text-[#77756e]">Please keep this drawer open until all fonts have been saved.</p>
+                </div>
+              </div>
+            )}
+            <header className="flex min-h-[105px] items-center justify-between border-b border-[rgba(32,32,30,.22)] px-[34px] py-[25px] max-md:px-[22px]">
+              <h2 className="text-[36px] tracking-[-.05em]">{editing ? `Edit ${editing.displayName}` : 'Upload a font'}</h2>
+              <button className="grid h-[30px] w-[30px] place-items-center rounded-full border border-[rgba(32,32,30,.22)]" type="button" onClick={closeFontDrawer}><FiX /></button>
             </header>
-            {notice && <div className="font-drawer-notice">{notice}</div>}
-            <div className="font-drawer-body">
-              <section className="font-drawer-details">
-                <span>{editing ? 'Add another style file' : 'Font file'}</span>
-                <label className={`font-upload-zone ${dragTarget === 'font' ? 'dragging' : ''}`} onDragEnter={() => setDragTarget('font')} onDragOver={(event) => event.preventDefault()} onDragLeave={() => setDragTarget('')} onDrop={(event) => dropFile('font', event)}><FiUpload /><strong>{dragTarget === 'font' ? 'Drop font files here' : editing ? 'Optionally add TTF / OTF style' : 'Choose or drag one or more fonts'}</strong><small>{bulkDrafts.length ? `${bulkDrafts.length} files staged` : upload.file ? upload.file.name : editing ? `${editing.files.length} existing styles` : 'TTF / OTF · Up to 10 MB each'}</small><input type="file" multiple={!editing} accept=".ttf,.otf" onChange={(event) => { const files=[...(event.target.files||[])]; if(files.length>1){dropFile('font',{preventDefault(){},dataTransfer:{files}});} else setUpload({ ...upload, file: files[0] || null }); }} /></label>
+            {notice && <div className="border-b border-[#c9d39b] bg-[#e9efcf] px-[34px] py-[11px] text-[10px] text-[#465716]">{notice}</div>}
+            <div className="grid min-h-0 flex-1 grid-cols-[minmax(280px,.75fr)_minmax(420px,1.25fr)] overflow-y-auto max-md:grid-cols-1">
+              <section className="border-r border-[rgba(32,32,30,.22)] p-[34px] max-md:border-b max-md:border-r-0 max-md:p-[22px]">
+                {(editing || bulkDrafts.length <= 1) && <div className="mb-5 grid grid-cols-[minmax(0,1.4fr)_minmax(140px,1fr)] gap-3 max-sm:grid-cols-1">
+                  <LabeledInput
+                    label="Family name"
+                    value={bulkDrafts.length ? (bulkDrafts[activeBulkIndex]?.familyName || '') : upload.familyName}
+                    onChange={(event) => {
+                      const familyName = event.target.value;
+                      setUpload((current) => ({ ...current, familyName }));
+                      if (bulkDrafts.length) setBulkDrafts((current) => current.map((draft) => ({ ...draft, familyName })));
+                    }}
+                  />
+                  <CustomSelect
+                    menuId="family-classification"
+                    activeMenu={activeSelectMenu}
+                    setActiveMenu={setActiveSelectMenu}
+                    label="Classification"
+                    value={bulkDrafts.length ? (bulkDrafts[activeBulkIndex]?.classification || 'Display') : upload.classification}
+                    options={['Display', 'Serif', 'Sans serif', 'Slab serif', 'Script', 'Handwritten', 'Monospace']}
+                    onChange={(classification) => {
+                      setUpload((current) => ({ ...current, classification }));
+                      if (bulkDrafts.length) setBulkDrafts((current) => current.map((draft) => ({ ...draft, classification })));
+                    }}
+                  />
+                </div>}
+                <span>{editing ? 'Add another style file' : 'Font files'}</span>
+                <label className={`font-upload-zone ${dragTarget === 'font' ? 'dragging' : ''}`} onDragEnter={() => setDragTarget('font')} onDragOver={(event) => event.preventDefault()} onDragLeave={() => setDragTarget('')} onDrop={(event) => dropFile('font', event)}><FiUpload /><strong>{dragTarget === 'font' ? 'Drop font files here' : editing ? 'Optionally add TTF / OTF style' : 'Choose or drag one or more fonts'}</strong><small>{bulkDrafts.length ? `${bulkDrafts.length} files staged` : upload.file ? upload.file.name : editing ? `${editing.files.length} existing styles` : 'TTF / OTF · Up to 10 MB each'}</small>                <input type="file" multiple={!editing} accept=".ttf,.otf" onChange={(event) => { const files=[...(event.target.files||[])]; if(files.length){dropFile('font',{preventDefault(){},dataTransfer:{files}});} }} /></label>
+                {editing && !!editingFiles.length && (
+                  <div className="existing-font-files">
+                    <div className="existing-font-files-heading"><span>{editingFiles.filter((file) => !file.remove).length} existing files</span><small>Edit, replace, or remove</small></div>
+                    {editingFiles.map((file, index) => (
+                      <FontFileRow
+                        key={file.key}
+                        item={file}
+                        index={index}
+                        active={Boolean(file.active)}
+                        activeMenu={activeSelectMenu}
+                        setActiveMenu={setActiveSelectMenu}
+                        onSelect={() => setEditingFiles((current) => current.map((item, itemIndex) => ({ ...item, active: itemIndex === index })))}
+                        onUpdate={(changes) => setEditingFiles((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...changes } : item))}
+                        onRemove={() => setEditingFiles((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, remove: !item.remove } : item))}
+                      />
+                    ))}
+                  </div>
+                )}
                 {!!bulkDrafts.length && (
                   <div className="bulk-font-queue">
                     <div className="bulk-font-queue-heading"><span>{bulkDrafts.length} files staged</span><small>Edit each row before committing</small></div>
                     {bulkDrafts.map((draft, index) => (
-                      <div className={`bulk-font-row ${activeBulkIndex === index ? 'active' : ''}`} key={draft.key} onClick={() => selectBulkDraft(index)}>
-                        <span className="bulk-font-file">{index + 1}</span>
-                        <label><span>Family</span><input value={draft.familyName} onClick={(event) => event.stopPropagation()} onChange={(event) => updateBulkDraft(index, { familyName: event.target.value })} /></label>
-                        <label><span>Style</span><input value={draft.style} onClick={(event) => event.stopPropagation()} onChange={(event) => updateBulkDraft(index, { style: event.target.value })} /></label>
-                        <CustomSelect label="Classification" value={draft.classification} options={['Display','Serif','Sans serif','Slab serif','Script','Handwritten','Monospace']} onChange={(classification) => updateBulkDraft(index, { classification })} />
-                        <button type="button" onClick={() => setBulkDrafts((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove ${draft.file.name}`}><FiX /></button>
-                      </div>
+                      <FontFileRow
+                        key={draft.key}
+                        item={{ ...draft, fileName: draft.file.name }}
+                        index={index}
+                        active={activeBulkIndex === index}
+                        activeMenu={activeSelectMenu}
+                        setActiveMenu={setActiveSelectMenu}
+                        onSelect={() => selectBulkDraft(index)}
+                        onUpdate={(changes) => updateBulkDraft(index, changes)}
+                        onRemove={() => setBulkDrafts((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                        showFamilyFields={bulkDrafts.length > 1}
+                        onFamilyChange={(familyName) => updateBulkDraft(index, { familyName })}
+                        onClassificationChange={(classification) => updateBulkDraft(index, { classification })}
+                      />
                     ))}
                   </div>
                 )}
                 {!bulkDrafts.length && (
                   <>
-                    <label>Family name<input value={upload.familyName} onChange={(event) => setUpload({ ...upload, familyName: event.target.value })} placeholder="Optional — inferred from file name" /></label>
                     {!editing && duplicateFamily && <div className="duplicate-font-notice"><strong>{duplicateFamily.displayName} family found.</strong><span>This file will be added as a new style to the existing family. It will be rejected if the same file already exists.</span></div>}
-                    <div className="admin-form-row">
+                    {!editing && <div className="admin-form-row">
                       <CustomSelect
+                        menuId="single-style"
+                        activeMenu={activeSelectMenu}
+                        setActiveMenu={setActiveSelectMenu}
                         label="Style"
                         value={upload.style}
                         options={['Thin', 'Light', 'Regular', 'Medium', 'Semi Bold', 'Bold', 'Extra Bold', 'Black', 'Italic']}
                         onChange={(style) => setUpload({ ...upload, style })}
                       />
                       <CustomSelect
-                        label="Classification"
-                        value={upload.classification}
-                        options={['Display', 'Serif', 'Sans serif', 'Slab serif', 'Script', 'Handwritten', 'Monospace']}
-                        onChange={(classification) => setUpload({ ...upload, classification })}
+                        menuId="single-format"
+                        activeMenu={activeSelectMenu}
+                        setActiveMenu={setActiveSelectMenu}
+                        label="Format"
+                        value={upload.format}
+                        options={['OTF', 'TTF']}
+                        onChange={(format) => setUpload({ ...upload, format })}
                       />
-                    </div>
+                    </div>}
                   </>
                 )}
               </section>
 
-              <section className="font-drawer-images">
+              <section className="p-[34px] max-md:p-[22px]">
                 <span>{bulkDrafts.length ? `Showcase image for ${bulkDrafts[activeBulkIndex]?.familyName || 'selected font'}` : 'Showcase image'}</span>
                 <div className="image-source-tabs">
                   <button type="button" className={imageSource === 'upload' ? 'active' : ''} onClick={() => setImageSource('upload')}>Upload image</button>
@@ -621,9 +706,9 @@ export default function AdminFonts({ user, fonts }) {
                 )}
               </section>
             </div>
-            <footer className="font-drawer-footer">
-              <p>Font files and images are stored in Firebase. Public previews update after a successful upload.</p>
-              <button className="admin-primary-action" disabled={busy}>{busy ? 'Saving…' : editing ? 'Save font changes' : duplicateFamily ? `Add style to ${duplicateFamily.displayName}` : 'Add font to collection'}</button>
+            <footer className="flex min-h-[76px] items-center justify-between gap-[30px] border-t border-[rgba(32,32,30,.22)] bg-[#efebe3] px-[34px] py-[15px] max-md:flex-col max-md:items-stretch max-md:px-[22px]">
+              <p className="m-0 max-w-[500px] text-[10px] leading-normal text-[#77756e]">Font files and images are stored in Firebase. Public previews update after a successful upload.</p>
+              <button className="h-[43px] min-w-[210px] border-0 bg-[#20201e] px-4 text-[11px] text-white max-md:w-full" disabled={busy}>{busy ? 'Saving…' : editing ? 'Save font changes' : duplicateFamily ? `Add style to ${duplicateFamily.displayName}` : 'Add font to collection'}</button>
             </footer>
           </form>
         </div>

@@ -1,6 +1,7 @@
 import Head from 'next/head';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SiteFooter, SiteHeader } from '../components/SiteLayout';
+import FontTester from '../components/FontTester';
 import { catalogAssetUrl } from '../lib/catalog-url';
 
 const DAILY_THEMES = [
@@ -609,113 +610,7 @@ export function FontSite({ fonts, view = 'home' }) {
             <p>Type anything. Adjust the details.<br />Watch the personality change.</p>
           </div>
 
-          <div className={`tester ${lightMode ? 'light-tester' : ''}`}>
-            <div className="tester-topbar">
-              <div className="font-picker">
-                <button className="picker-button" type="button" onClick={() => { setStyleMenuOpen(false); setMenuOpen((open) => !open); }}>
-                  <span><small>Typeface</small>{selected.name}</span>
-                  <span>⌄</span>
-                </button>
-                {menuOpen && (
-                  <div className="font-menu">
-                    <input autoFocus type="search" placeholder="Find a typeface..." value={query} onChange={(event) => setQuery(event.target.value)} />
-                    <div className="font-options">
-                      {fonts.filter((font) => font.name.toLowerCase().includes(query.toLowerCase())).slice(0, 80).map((font) => (
-                        <button
-                          key={font.name}
-                          type="button"
-                          onClick={() => { setSelected(font); setSelectedVariant(0); setMenuOpen(false); setStyleMenuOpen(false); }}
-                        >
-                          <span style={{ fontFamily: 'inherit' }}>{font.name}</span>
-                          <small>{font.variants.length} {font.variants.length === 1 ? 'style' : 'styles'}</small>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-              <div className="variant-picker">
-                <span>Style</span>
-                <button
-                  className="variant-trigger"
-                  type="button"
-                  aria-haspopup="listbox"
-                  aria-expanded={styleMenuOpen}
-                  onClick={() => { setMenuOpen(false); setStyleMenuOpen((open) => !open); }}
-                >
-                  <span>{activeVariant.style}</span>
-                  <span className={`variant-chevron ${styleMenuOpen ? 'open' : ''}`}>⌄</span>
-                </button>
-                {styleMenuOpen && (
-                  <div className="variant-menu" role="listbox" aria-label="Font styles">
-                    {selected.variants.map((variant, index) => (
-                      <button
-                        key={`${variant.file}-${index}`}
-                        type="button"
-                        role="option"
-                        aria-selected={index === selectedVariant}
-                        className={index === selectedVariant ? 'active' : ''}
-                        onClick={() => { setSelectedVariant(index); setStyleMenuOpen(false); }}
-                      >
-                        <span className="variant-sample">Aa</span>
-                        <span className="variant-name">{variant.style}</span>
-                        <span className="variant-check">{index === selectedVariant ? '✓' : ''}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <button className="contrast-button" type="button" onClick={() => setLightMode((current) => !current)} aria-label="Toggle preview contrast">
-                <span className={lightMode ? 'dark-dot' : ''} /> / <span className={!lightMode ? 'light-dot' : ''} />
-              </button>
-            </div>
-
-            <textarea
-              className="test-canvas"
-              aria-label="Text to preview"
-              value={text}
-              spellCheck="false"
-              onChange={(event) => setText(event.target.value)}
-              style={{
-                fontFamily: loadedFamily,
-                fontSize: `clamp(36px, ${fontSize / 10}vw, ${fontSize}px)`,
-                letterSpacing: `${letterSpacing}px`,
-                lineHeight,
-                textAlign: alignment,
-                backgroundImage: `linear-gradient(rgba(16,16,15,.68), rgba(16,16,15,.68)), url("${imageFor(selected)}")`,
-              }}
-            />
-            <div className="tester-controls">
-              <label className="range-control">
-                <span>Size <b>{fontSize}px</b></span>
-                <input type="range" min="32" max="130" value={fontSize} onChange={(event) => setFontSize(Number(event.target.value))} />
-              </label>
-              <label className="range-control">
-                <span>Tracking <b>{letterSpacing}px</b></span>
-                <input type="range" min="-5" max="12" value={letterSpacing} onChange={(event) => setLetterSpacing(Number(event.target.value))} />
-              </label>
-              <label className="range-control">
-                <span>Leading <b>{lineHeight.toFixed(2)}</b></span>
-                <input type="range" min="70" max="150" value={lineHeight * 100} onChange={(event) => setLineHeight(Number(event.target.value) / 100)} />
-              </label>
-              <div className="alignment">
-                <span>Align</span>
-                <div>
-                  {['left', 'center', 'right'].map((align) => (
-                    <button key={align} type="button" className={alignment === align ? 'active' : ''} onClick={() => setAlignment(align)} aria-label={`Align ${align}`}>
-                      <span className={`align-icon ${align}`}><i /><i /><i /></span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="details-row">
-            <div><span>Currently testing</span><strong>{selected.name} · {activeVariant.style}</strong></div>
-            <div><span>Format</span><strong>{activeVariant.extension.toUpperCase()}</strong></div>
-            <a href={fontUrl(activeVariant)} download={`${activeVariant.file}`} className="download-link">Download font <span>↓</span></a>
-          </div>
+          <FontTester fonts={fonts} initialFontId={selected.id} />
         </section>}
 
         <SiteFooter onSection={scrollToSection} />

@@ -605,7 +605,7 @@ export function FontSite({ fonts, view = 'home' }) {
           <div className="section-heading playground-heading">
             <div>
               <span className="eyebrow dark"><i /> Type playground</span>
-              <h2>Put words<br /><em>to the test.</em></h2>
+              <h2>Put words <em>to the test.</em></h2>
             </div>
             <p>Type anything. Adjust the details.<br />Watch the personality change.</p>
           </div>

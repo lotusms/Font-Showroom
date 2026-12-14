@@ -453,7 +453,7 @@ export default function AdminFonts({ user, fonts }) {
       <header className="mb-[42px] flex items-end justify-between gap-[30px] max-md:flex-col max-md:items-start">
         <div>
           <span className="eyebrow dark"><i /> Collection manager</span>
-          <h1 className="my-3 text-[clamp(54px,6vw,84px)] font-medium leading-[.86] tracking-[-.065em]">Your font <em className="font-['Instrument_Serif'] font-normal text-[#f16a3d]">archive.</em></h1>
+          <h1 className="my-3 text-[clamp(54px,6vw,84px)] font-medium leading-[.86] tracking-[-.065em]"><span className="font-['Bricolage_Grotesque']">Your font</span> <em className="font-['Instrument_Serif'] font-normal text-[#f16a3d]">archive.</em></h1>
           <p className="m-0 max-w-[590px] text-[13px] leading-[1.7] text-[#706e67]">Review, rename, classify, and add families to the Font Showroom collection.</p>
         </div>
         <button type="button" onClick={openAddDrawer} className="inline-flex h-[43px] items-center justify-center gap-[9px] bg-[#20201e] px-[17px] text-[11px] text-white max-md:w-full [&>svg]:text-[#e7ff5f]"><FiPlus /> Add font</button>

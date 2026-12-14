@@ -265,7 +265,7 @@ footer p span { display: inline-block; margin-top: 5px; font: 8px 'DM Mono', mon
 .footer-legal a { font: 9px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .1em; padding-bottom: 4px; border-bottom: 1px solid; }
 .legal-page { background: var(--paper); }
 .legal-header { padding: 90px 6vw 58px; border-bottom: 1px solid var(--line); }
-.legal-header h1 { margin: 20px 0 14px; font: 500 clamp(58px, 8vw, 116px)/.9 'DM Sans', sans-serif; letter-spacing: -.065em; }
+.legal-header h1 { margin: 20px 0 14px; font-family: 'Bricolage Grotesque', 'DM Sans', sans-serif; font-size: clamp(58px, 8vw, 116px); font-weight: 500; line-height: .9; letter-spacing: -.065em; }
 .legal-header p { margin: 0; font: 9px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .12em; color: #77756e; }
 .legal-content { padding: 70px 6vw 100px; display: grid; grid-template-columns: 230px minmax(0, 760px); gap: 70px; }
 .legal-index { position: sticky; top: 28px; align-self: start; display: flex; flex-direction: column; gap: 11px; }
@@ -640,7 +640,7 @@ footer p span { display: inline-block; margin-top: 5px; font: 8px 'DM Mono', mon
 .glyph-header { padding: 82px 6vw 48px; border-bottom: 1px solid var(--line); }
 .glyph-back { display: inline-flex; align-items: center; gap: 9px; margin-bottom: 34px; font: 9px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .1em; border-bottom: 1px solid var(--ink); padding-bottom: 5px; }
 .glyph-back svg { width: 15px; height: 15px; color: var(--orange); stroke-width: 2; }
-.glyph-header h1 { margin: 18px 0 12px; max-width: 1000px; font: 500 clamp(54px, 8vw, 110px)/.9 'DM Sans', sans-serif; letter-spacing: -.065em; }
+.glyph-header h1 { margin: 18px 0 12px; max-width: 1000px; font-family: 'Bricolage Grotesque', 'DM Sans', sans-serif; font-size: clamp(54px, 8vw, 110px); font-weight: 500; line-height: .9; letter-spacing: -.065em; }
 .glyph-header p { margin: 0; color: #6c6b66; font-size: 14px; }
 .glyph-workspace { padding: 55px 6vw 100px; display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 58px; align-items: start; }
 .glyph-inspector { position: sticky; top: 28px; }
@@ -658,7 +658,7 @@ footer p span { display: inline-block; margin-top: 5px; font: 8px 'DM Mono', mon
 .copy-glyph span { color: var(--acid); font-size: 15px; }
 .glyph-groups { min-width: 0; }
 .glyph-group { margin-bottom: 38px; }
-.glyph-group h2 { margin: 0 0 11px; font: 10px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .12em; color: #67665f; }
+.glyph-group h2 { margin: 0 0 11px; font-family: 'Bricolage Grotesque', 'DM Sans', sans-serif; font-size: 10px; text-transform: uppercase; letter-spacing: .12em; color: #67665f; }
 .glyph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(51px, 1fr)); gap: 1px; padding: 1px; background: var(--line); border: 1px solid var(--line); }
 .glyph-grid button { aspect-ratio: 1; min-height: 51px; border: 0; background: #f8f5ee; color: var(--ink); font-size: 30px; cursor: pointer; transition: background .15s, color .15s; }
 .glyph-grid button:hover { background: #e5e0d5; }

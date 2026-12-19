@@ -18,6 +18,14 @@ function cleanFontName(filename) {
     .trim();
 }
 
+function titleCaseName(name) {
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .map((word) => `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()}`)
+    .join(' ');
+}
+
 function inferFamilyName(filename) {
   const words = cleanFontName(filename).split(' ');
   const styleWords = new Set([
@@ -25,7 +33,8 @@ function inferFamilyName(filename) {
     'medium', 'semibold', 'bold', 'extrabold', 'ultrabold', 'black', 'heavy', 'italic',
     'oblique', 'condensed', 'display', 'smallcaps',
   ]);
-  return words.filter((word, index) => index === 0 || !styleWords.has(word.toLowerCase())).join(' ').trim();
+  const familyName = words.filter((word, index) => index === 0 || !styleWords.has(word.toLowerCase())).join(' ').trim();
+  return titleCaseName(familyName);
 }
 
 function inferFormat(filename) {
@@ -235,7 +244,7 @@ export default function AdminFonts({ user, fonts }) {
     if (!editing && !upload.file && !bulkDrafts.length) return setNotice('Choose or drop a TTF or OTF font file.');
     if (editing && !editingFiles.some((file) => !file.remove) && !upload.file) return setNotice('A font family must keep at least one file.');
     if (!editing && !bulkDrafts.length && !duplicateFamily && !upload.image && !selectedUnsplash) return setNotice('Choose, drop, or search for a showcase image.');
-    if (!upload.familyName.trim() && upload.file) setUpload((current) => ({ ...current, familyName: cleanFontName(upload.file.name) }));
+    if (!upload.familyName.trim() && upload.file) setUpload((current) => ({ ...current, familyName: inferFamilyName(upload.file.name) }));
     setBusy(true);
     setUploadProgress({
       completed: 0,

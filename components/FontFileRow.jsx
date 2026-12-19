@@ -23,7 +23,13 @@ export default function FontFileRow({
     >
       <div className="min-w-0">
         {showFamilyFields ? (
-          <LabeledInput label="Family" value={item.familyName} onChange={(event) => onFamilyChange?.(event.target.value)} />
+          <>
+            <div className="mb-3 min-w-0">
+              <span className="mb-1 block font-['DM_Mono'] text-[8px] uppercase tracking-[.1em] text-[#77756e]">Font file</span>
+              <strong className="block truncate text-[10px]" title={fileName}>{fileName}</strong>
+            </div>
+            <LabeledInput label="Family" value={item.familyName} onChange={(event) => onFamilyChange?.(event.target.value)} />
+          </>
         ) : (
           <strong className="block truncate text-[10px]">{fileName}</strong>
         )}

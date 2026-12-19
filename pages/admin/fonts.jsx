@@ -701,7 +701,7 @@ export default function AdminFonts({ user, fonts }) {
                 )}
                 {(upload.file || upload.image || selectedUnsplash || (editing && selectedImagePreview)) && (
                   <div
-                    className="upload-live-preview"
+                    className="upload-live-preview sticky top-6 z-[2]"
                     style={{
                       backgroundImage: selectedImagePreview
                         ? `linear-gradient(rgba(10,10,10,.52), rgba(10,10,10,.52)), url("${selectedImagePreview}")`

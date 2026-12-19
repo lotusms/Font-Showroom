@@ -542,7 +542,7 @@ footer p span { display: inline-block; margin-top: 5px; font: 8px 'DM Mono', mon
 .duplicate-font-notice span { color: #657143; font: 9px/1.5 'DM Sans', sans-serif; }
 .duplicate-font-warning strong { color: #83351f; font: 10px 'DM Sans', sans-serif; text-transform: none; letter-spacing: normal; }
 .duplicate-font-warning span { color: #8b5b49; font: 9px/1.5 'DM Sans', sans-serif; text-transform: none; letter-spacing: normal; }
-.upload-live-preview { min-height: 230px; margin-top: 16px; padding: 24px 25px; background-position: center; background-size: cover; color: white; display: flex; flex-direction: column; justify-content: center; position: relative; overflow: hidden; }
+.upload-live-preview { min-height: 230px; margin-top: 16px; padding: 24px 25px; background-position: center; background-size: cover; color: white; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
 .upload-live-preview > span { position: absolute; top: 15px; left: 18px; margin: 0; color: rgba(255,255,255,.72); font: 7px 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .13em; }
 .upload-live-preview strong { max-width: 100%; font-size: clamp(36px, 5vw, 62px); line-height: .9; font-weight: 400; overflow-wrap: anywhere; text-shadow: 0 2px 20px rgba(0,0,0,.3); }
 .upload-live-preview p { margin: 16px 0 0; font-size: clamp(17px, 2vw, 25px); line-height: 1.1; }

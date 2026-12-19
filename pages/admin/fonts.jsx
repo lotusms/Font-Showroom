@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle, FiEdit2, FiImage, FiPlus, FiSearch, FiTrash2, FiType, FiUpload, FiX } from 'react-icons/fi';
 import { getFirebaseAuth } from '../../lib/firebase-client';
 import AdminLayout from '../../components/AdminLayout';
@@ -56,6 +56,8 @@ function familyId(name) {
 
 function AdminFontSample({ font }) {
   const [family, setFamily] = useState('serif');
+  const containerRef = useRef(null);
+  const sampleRef = useRef(null);
   const previewFile = font.previewFile;
   const previewUrl = font.previewUrl || (previewFile ? `/fonts/${encodeURIComponent(previewFile)}` : '');
 
@@ -74,9 +76,32 @@ function AdminFontSample({ font }) {
     };
   }, [font.id, previewFile, previewUrl]);
 
+  useEffect(() => {
+    const container = containerRef.current;
+    const sample = sampleRef.current;
+    if (!container || !sample) return;
+
+    const fitSample = () => {
+      const availableWidth = Math.max(container.clientWidth - 18, 1);
+      let fontSize = 27;
+      sample.style.fontSize = `${fontSize}px`;
+
+      while ((sample.scrollWidth > availableWidth || sample.getBoundingClientRect().height > 42) && fontSize > 10) {
+        fontSize -= 1;
+        sample.style.fontSize = `${fontSize}px`;
+      }
+    };
+
+    const observer = new ResizeObserver(fitSample);
+    observer.observe(container);
+    fitSample();
+    document.fonts.ready.then(fitSample);
+    return () => observer.disconnect();
+  }, [family, font.displayName]);
+
   return (
-    <div className="flex min-h-[42px] w-full min-w-0 flex-col justify-center pr-[18px]">
-      <strong className="overflow-visible whitespace-nowrap text-[clamp(18px,2vw,27px)] font-normal leading-none tracking-[-.03em]" style={{ fontFamily: family }}>{font.displayName}</strong>
+    <div ref={containerRef} className="flex h-[42px] w-full min-w-0 items-center overflow-hidden pr-[18px]">
+      <strong ref={sampleRef} className="block max-w-full whitespace-nowrap font-normal leading-none tracking-[-.03em]" style={{ fontFamily: family }}>{font.displayName}</strong>
     </div>
   );
 }
@@ -569,8 +594,8 @@ export default function AdminFonts({ user, fonts }) {
               <button className="grid h-[30px] w-[30px] place-items-center rounded-full border border-[rgba(32,32,30,.22)]" type="button" onClick={closeFontDrawer}><FiX /></button>
             </header>
             {notice && <div className="border-b border-[#c9d39b] bg-[#e9efcf] px-[34px] py-[11px] text-[10px] text-[#465716]">{notice}</div>}
-            <div className="grid min-h-0 flex-1 grid-cols-[minmax(280px,.75fr)_minmax(420px,1.25fr)] overflow-y-auto max-md:grid-cols-1">
-              <section className="border-r border-[rgba(32,32,30,.22)] p-[34px] max-md:border-b max-md:border-r-0 max-md:p-[22px]">
+            <div className="grid min-h-0 flex-1 grid-cols-[minmax(280px,.75fr)_minmax(420px,1.25fr)] overflow-hidden max-md:grid-cols-1 max-md:overflow-y-auto">
+              <section className="min-h-0 overflow-hidden border-r border-[rgba(32,32,30,.22)] p-[34px] max-md:overflow-visible max-md:border-b max-md:border-r-0 max-md:p-[22px]">
                 {(editing || bulkDrafts.length <= 1) && <div className="mb-5 grid grid-cols-[minmax(0,1.4fr)_minmax(140px,1fr)] gap-3 max-sm:grid-cols-1">
                   <LabeledInput
                     label="Family name"
@@ -662,7 +687,7 @@ export default function AdminFonts({ user, fonts }) {
                 )}
               </section>
 
-              <section className="p-[34px] max-md:p-[22px]">
+              <section className="min-h-0 overflow-y-auto p-[34px] max-md:overflow-visible max-md:p-[22px]">
                 <span>{bulkDrafts.length ? `Showcase image for ${bulkDrafts[activeBulkIndex]?.familyName || 'selected font'}` : 'Showcase image'}</span>
                 <div className="image-source-tabs">
                   <button type="button" className={imageSource === 'upload' ? 'active' : ''} onClick={() => setImageSource('upload')}>Upload image</button>
